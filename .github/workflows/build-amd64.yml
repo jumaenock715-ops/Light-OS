@@ -27,6 +27,7 @@ jobs:
             debian-archive-keyring \
             debootstrap \
             file \
+            git \
             live-build \
             rsync \
             squashfs-tools \
