@@ -30,7 +30,7 @@ Clone the repository and run:
 ```bash
 git clone https://github.com/jumaenock715-ops/Light-OS.git
 cd Light-OS
-sudo ./scripts/build/build-amd64-live.sh
+sudo bash ./scripts/build/build-amd64-live.sh
 ```
 
 The expected output is:
