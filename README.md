@@ -49,7 +49,7 @@ See [docs/architecture/overview.md](docs/architecture/overview.md) for the archi
 | Area | Status |
 |---|---|
 | Project definition and repository foundation | In progress |
-| Linux base image and boot | Not implemented |
+| Linux base image build configuration | Implemented; ISO build and boot validation pending |
 | Light Shell and desktop | Not implemented |
 | Android runtime and Ethereal session | Not implemented |
 | Linux–Android integration | Not implemented |
