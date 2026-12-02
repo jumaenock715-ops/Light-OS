@@ -16,31 +16,33 @@ jobs:
   build-live-image:
     name: Build Debian 13 AMD64 live ISO
     runs-on: ubuntu-24.04
-    container:
-      image: debian:trixie
+    timeout-minutes: 60
     steps:
-      - name: Install build dependencies
-        run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates \
-            debian-archive-keyring \
-            debootstrap \
-            file \
-            git \
-            live-build \
-            rsync \
-            squashfs-tools \
-            xorriso
-
       - name: Check out source
         uses: actions/checkout@v4
 
       - name: Validate build script syntax
         run: bash -n scripts/build/build-amd64-live.sh
 
-      - name: Build live ISO
-        run: bash scripts/build/build-amd64-live.sh
+      - name: Build live ISO in a privileged Debian container
+        run: |
+          docker run --privileged --rm \
+            --volume "${GITHUB_WORKSPACE}:/workspace" \
+            --workdir /workspace \
+            debian:trixie \
+            bash -euo pipefail -c '
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                ca-certificates \
+                debian-archive-keyring \
+                debootstrap \
+                file \
+                live-build \
+                rsync \
+                squashfs-tools \
+                xorriso
+              bash scripts/build/build-amd64-live.sh
+            '
 
       - name: Upload ISO and checksum
         uses: actions/upload-artifact@v4
