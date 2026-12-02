@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+CONFIG_DIR="${ROOT_DIR}/build/live-build/amd64/config"
+OUTPUT_DIR="${ROOT_DIR}/out"
+WORK_DIR="${OUTPUT_DIR}/live-amd64"
+ISO_NAME="Light-OS-amd64-live.iso"
+
+for command in lb rsync sha256sum file xorriso; do
+    if ! command -v "${command}" >/dev/null 2>&1; then
+        printf 'Required command not found: %s\n' "${command}" >&2
+        exit 2
+    fi
+done
+
+if [[ "${EUID}" -ne 0 ]]; then
+    printf 'Run this build as root (for example: sudo %s).\n' "$0" >&2
+    exit 2
+fi
+
+if [[ ! -d "${CONFIG_DIR}" ]]; then
+    printf 'Missing live-build configuration: %s\n' "${CONFIG_DIR}" >&2
+    exit 2
+fi
+
+printf '%s\n' '==> Preparing clean AMD64 build workspace'
+rm -rf -- "${WORK_DIR}"
+mkdir -p -- "${WORK_DIR}" "${OUTPUT_DIR}"
+rsync -a -- "${CONFIG_DIR}/" "${WORK_DIR}/config/"
+
+cd -- "${WORK_DIR}"
+
+printf '%s\n' '==> Configuring Debian 13 (Trixie) live-build'
+lb config \
+    --mode debian \
+    --distribution trixie \
+    --architectures amd64 \
+    --binary-images iso-hybrid \
+    --archive-areas "main contrib non-free-firmware" \
+    --debian-installer false \
+    --apt-recommends false \
+    --bootappend-live "boot=live components username=light hostname=light-os locales=en_US.UTF-8 keyboard-layouts=us" \
+    --iso-application "Light OS" \
+    --iso-publisher "Light OS Project" \
+    --iso-volume "LIGHT_OS_01"
+
+printf '%s\n' '==> Building live ISO (this can take some time)'
+lb build
+
+BUILT_ISO="${WORK_DIR}/live-image-amd64.hybrid.iso"
+if [[ ! -s "${BUILT_ISO}" ]]; then
+    printf 'Expected ISO was not produced: %s\n' "${BUILT_ISO}" >&2
+    printf 'Build directory contents:\n' >&2
+    find "${WORK_DIR}" -maxdepth 2 -type f -printf '%P\n' >&2 || true
+    exit 1
+fi
+
+FINAL_ISO="${OUTPUT_DIR}/${ISO_NAME}"
+install -m 0644 -- "${BUILT_ISO}" "${FINAL_ISO}"
+
+printf '%s\n' '==> Validating ISO image'
+file "${FINAL_ISO}"
+xorriso -indev "${FINAL_ISO}" -toc
+sha256sum "${FINAL_ISO}" | tee "${FINAL_ISO}.sha256"
+
+printf '\nBuild complete: %s\n' "${FINAL_ISO}"
