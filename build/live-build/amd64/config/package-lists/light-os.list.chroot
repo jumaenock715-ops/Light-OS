@@ -1,0 +1,32 @@
+# Light OS AMD64 foundation package set.
+# Keep this list intentionally small; desktop and Android packages come later.
+linux-image-amd64
+live-boot
+live-config
+live-config-systemd
+systemd
+systemd-sysv
+dbus
+network-manager
+wpasupplicant
+sudo
+ca-certificates
+curl
+wget
+iproute2
+iputils-ping
+pciutils
+usbutils
+lshw
+nano
+vim-tiny
+less
+procps
+psmisc
+util-linux
+bash-completion
+locales
+openssh-client
+efibootmgr
+firmware-linux-free
+firmware-misc-nonfree
