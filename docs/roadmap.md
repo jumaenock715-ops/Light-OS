@@ -15,8 +15,8 @@ This roadmap is a sequence of verifiable engineering milestones. A milestone is 
 **Exit criteria:** a clean checkout can run the documented validation pipeline.
 
 ### L0.2: Bootable Linux base
-- [ ] Build a minimal bootable image for the first selected target.
-- [ ] Boot in a virtual machine on the supported x86-64 target.
+- [ ] Produce and validate the first minimal bootable ISO (automated build currently being debugged).
+- [ ] Boot in VMware and verify the supported x86-64 target.
 - [ ] Verify user creation, storage, network, logs and service supervision.
 - [ ] Add automated boot smoke tests.
 - [ ] Document known limitations and recovery procedure.
