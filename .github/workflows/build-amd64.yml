@@ -40,7 +40,7 @@ jobs:
         run: bash -n scripts/build/build-amd64-live.sh
 
       - name: Build live ISO
-        run: ./scripts/build/build-amd64-live.sh
+        run: bash scripts/build/build-amd64-live.sh
 
       - name: Upload ISO and checksum
         uses: actions/upload-artifact@v4
