@@ -1,5 +1,4 @@
-# Light OS AMD64 foundation package set.
-# Keep this list intentionally small; desktop and Android packages come later.
+# Light OS AMD64 foundation and first graphical desktop package set.
 linux-image-amd64
 live-boot
 live-config
@@ -7,6 +6,7 @@ live-config-systemd
 systemd
 systemd-sysv
 dbus
+dbus-user-session
 network-manager
 wpasupplicant
 sudo
@@ -30,3 +30,31 @@ openssh-client
 efibootmgr
 firmware-linux-free
 firmware-misc-nonfree
+
+# Wayland compositor and compatibility layer
+labwc
+xwayland
+foot
+
+# Light Shell runtime
+python3
+python3-gi
+gir1.2-gtk-4.0
+gir1.2-gtk4layershell-1.0
+libgtk4-layer-shell0
+adwaita-icon-theme
+hicolor-icon-theme
+fonts-dejavu-core
+
+# Host audio and desktop portals
+pipewire
+pipewire-bin
+pipewire-pulse
+wireplumber
+xdg-desktop-portal
+xdg-desktop-portal-wlr
+xdg-desktop-portal-gtk
+
+# Authentication agent
+polkitd
+lxqt-policykit
