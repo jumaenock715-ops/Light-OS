@@ -1,0 +1,209 @@
+#!/usr/bin/python3
+"""Light OS panel, application launcher and host Quick Settings."""
+from __future__ import annotations
+import shutil, subprocess, sys
+from datetime import datetime
+from ctypes import CDLL
+CDLL("libgtk4-layer-shell.so")
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gtk4LayerShell", "1.0")
+from gi.repository import Gdk, Gio, GLib, Gtk
+from gi.repository import Gtk4LayerShell as LayerShell
+
+CSS = """
+window.light-panel { background: transparent; }
+.panel-surface { background: rgba(19,25,39,0.94); color: #f4f6fb; border: 1px solid rgba(255,255,255,0.13); border-radius: 18px; padding: 8px 14px; }
+.panel-button { color: #f4f6fb; background: transparent; border: 0; border-radius: 12px; padding: 8px 13px; min-height: 38px; }
+.panel-button:hover, .panel-button:checked { background: rgba(255,255,255,0.13); }
+.launcher-popover, .quick-popover { background: rgba(19,25,39,0.97); color: #f4f6fb; border: 1px solid rgba(255,255,255,0.15); border-radius: 20px; padding: 18px; }
+.launcher-popover entry { color: #f4f6fb; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 10px; }
+.launcher-popover list, .quick-popover box { background: transparent; }
+.launcher-popover row { border-radius: 10px; padding: 4px; }
+.launcher-popover row:hover { background: rgba(255,255,255,0.10); }
+.title-label { font-size: 17px; font-weight: 700; }
+.muted-label, .status-label { color: #b6c0d2; }
+.status-label { font-size: 12px; }
+.quick-tile { background: rgba(255,255,255,0.10); color: #f4f6fb; border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 12px; min-height: 64px; }
+"""
+def command_exists(name: str) -> bool:
+    return shutil.which(name) is not None
+def run_command(argv: list[str]) -> tuple[bool, str]:
+    try:
+        result = subprocess.run(argv, check=True, text=True, capture_output=True, timeout=4)
+        return True, result.stdout.strip()
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, str(getattr(exc, "stderr", None) or exc).strip()
+
+class LightShell(Gtk.Application):
+    def __init__(self) -> None:
+        super().__init__(application_id="org.lightos.LightShell", flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        self.panel = self.launcher = self.quick = self.app_list = self.search = None
+        self.launch_status = self.wifi_button = self.clock_label = None
+    def do_activate(self) -> None:
+        if self.panel is not None:
+            self.panel.present()
+            return
+        if not LayerShell.is_supported():
+            print("Light Shell requires Wayland wlr-layer-shell support.", file=sys.stderr)
+            self.quit()
+            return
+        self._install_css()
+        self._build_panel()
+        self._build_launcher()
+        self._build_quick_settings()
+        self.panel.present()
+        self._update_clock()
+        GLib.timeout_add_seconds(15, self._update_clock)
+        self._refresh_wifi()
+    def _install_css(self) -> None:
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS.encode("utf-8"))
+        display = Gdk.Display.get_default()
+        if display is not None:
+            Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    def _layer_window(self, window: Gtk.Window, namespace: str) -> None:
+        LayerShell.init_for_window(window)
+        LayerShell.set_namespace(window, namespace)
+        LayerShell.set_layer(window, LayerShell.Layer.TOP)
+    def _build_panel(self) -> None:
+        self.panel = Gtk.ApplicationWindow(application=self)
+        self.panel.set_title("Light Shell")
+        self.panel.set_default_size(900, 68)
+        self.panel.add_css_class("light-panel")
+        self._layer_window(self.panel, "light-shell-panel")
+        for edge in (LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT, LayerShell.Edge.BOTTOM):
+            LayerShell.set_anchor(self.panel, edge, True)
+        LayerShell.set_exclusive_zone(self.panel, 72)
+        surface = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        surface.add_css_class("panel-surface")
+        surface.set_margin_start(12); surface.set_margin_end(12); surface.set_margin_bottom(8)
+        self.panel.set_child(surface)
+        brand = Gtk.Button(label="◈"); brand.add_css_class("panel-button")
+        brand.set_tooltip_text("Light OS")
+        brand.connect("clicked", lambda *_: self._toggle_popover(self.launcher))
+        surface.append(brand)
+        left_spacer = Gtk.Box(); left_spacer.set_hexpand(True); surface.append(left_spacer)
+        launcher_button = Gtk.Button(label="●  Apps"); launcher_button.add_css_class("panel-button")
+        launcher_button.set_tooltip_text("Open application launcher")
+        launcher_button.connect("clicked", lambda *_: self._toggle_popover(self.launcher))
+        surface.append(launcher_button)
+        terminal_button = Gtk.Button(label="Terminal"); terminal_button.add_css_class("panel-button")
+        terminal_button.connect("clicked", self._launch_terminal); surface.append(terminal_button)
+        right_spacer = Gtk.Box(); right_spacer.set_hexpand(True); surface.append(right_spacer)
+        self.clock_label = Gtk.Label(label=""); self.clock_label.add_css_class("muted-label")
+        surface.append(self.clock_label)
+        quick_button = Gtk.Button(label="☷"); quick_button.add_css_class("panel-button")
+        quick_button.set_tooltip_text("Quick Settings")
+        quick_button.connect("clicked", lambda *_: self._toggle_popover(self.quick))
+        surface.append(quick_button)
+    def _make_popover(self, parent: Gtk.Widget, css_class: str, width: int) -> Gtk.Popover:
+        popover = Gtk.Popover(); popover.add_css_class(css_class)
+        popover.set_position(Gtk.PositionType.TOP); popover.set_autohide(True)
+        popover.set_has_arrow(False); popover.set_size_request(width, -1); popover.set_parent(parent)
+        return popover
+    def _toggle_popover(self, popover: Gtk.Popover | None) -> None:
+        if popover is None: return
+        if popover.get_visible(): popover.popdown()
+        else:
+            popover.popup()
+            if popover is self.launcher and self.search is not None: self.search.grab_focus()
+    def _build_launcher(self) -> None:
+        surface = self.panel.get_child()
+        anchor = surface.get_first_child().get_next_sibling().get_next_sibling()
+        self.launcher = self._make_popover(anchor, "launcher-popover", 440)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        title = Gtk.Label(label="Applications"); title.set_xalign(0); title.add_css_class("title-label")
+        root.append(title)
+        self.search = Gtk.SearchEntry(); self.search.set_placeholder_text("Search applications")
+        self.search.connect("search-changed", self._filter_apps); root.append(self.search)
+        scroll = Gtk.ScrolledWindow(); scroll.set_min_content_height(340); scroll.set_max_content_height(480)
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.app_list = Gtk.ListBox(); self.app_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.app_list.set_filter_func(self._app_filter); scroll.set_child(self.app_list); root.append(scroll)
+        self.launch_status = Gtk.Label(label="Choose an installed application.")
+        self.launch_status.set_xalign(0); self.launch_status.add_css_class("status-label")
+        root.append(self.launch_status); self.launcher.set_child(root); self._populate_apps()
+    def _populate_apps(self) -> None:
+        child = self.app_list.get_first_child()
+        while child is not None:
+            nxt = child.get_next_sibling(); self.app_list.remove(child); child = nxt
+        apps = sorted((a for a in Gio.AppInfo.get_all() if a.should_show()), key=lambda a: a.get_display_name().casefold())
+        for app in apps:
+            row = Gtk.ListBoxRow(); button = Gtk.Button(); button.add_css_class("panel-button")
+            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            icon = app.get_icon()
+            if icon is not None:
+                image = Gtk.Image.new_from_gicon(icon); image.set_pixel_size(24); line.append(image)
+            label = Gtk.Label(label=app.get_display_name()); label.set_xalign(0); label.set_hexpand(True)
+            line.append(label); button.set_child(line); button.set_hexpand(True)
+            button.connect("clicked", self._launch_app, app); row.set_child(button)
+            row.app_search_name = app.get_display_name().casefold(); self.app_list.append(row)
+        self.app_list.invalidate_filter()
+    def _app_filter(self, row: Gtk.ListBoxRow) -> bool:
+        query = self.search.get_text().strip().casefold() if self.search else ""
+        return not query or query in getattr(row, "app_search_name", "")
+    def _filter_apps(self, *_args) -> None:
+        if self.app_list is not None: self.app_list.invalidate_filter()
+    def _launch_app(self, _button: Gtk.Button, app: Gio.AppInfo) -> None:
+        try:
+            app.launch([], None)
+            self.launch_status.set_text(f"Starting {app.get_display_name()}…")
+            self.launcher.popdown()
+        except GLib.Error as exc:
+            self.launch_status.set_text(f"Could not start application: {exc.message}")
+    def _launch_terminal(self, *_args) -> None:
+        if command_exists("foot"): subprocess.Popen(["foot"], start_new_session=True)
+        else: self._show_status("Terminal is not installed in this build.")
+    def _show_status(self, message: str) -> None:
+        if self.launch_status is not None: self.launch_status.set_text(message)
+        if self.launcher is not None: self.launcher.popup()
+    def _build_quick_settings(self) -> None:
+        quick_button = self.panel.get_child().get_last_child()
+        self.quick = self._make_popover(quick_button, "quick-popover", 340)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        title = Gtk.Label(label="Quick Settings"); title.set_xalign(0); title.add_css_class("title-label")
+        root.append(title)
+        self.wifi_button = Gtk.Button(); self.wifi_button.add_css_class("quick-tile")
+        self.wifi_button.connect("clicked", self._toggle_wifi); root.append(self.wifi_button)
+        audio_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        audio_title = Gtk.Label(label="Volume"); audio_title.set_xalign(0); audio_title.set_hexpand(True)
+        audio_row.append(audio_title)
+        for label, command in (("−", "down"), ("+", "up")):
+            button = Gtk.Button(label=label); button.add_css_class("quick-tile")
+            button.connect("clicked", self._change_volume, command); audio_row.append(button)
+        root.append(audio_row)
+        note = Gtk.Label(label="Controls report the live state of host services.")
+        note.set_wrap(True); note.set_xalign(0); note.add_css_class("status-label"); root.append(note)
+        self.quick.set_child(root)
+    def _refresh_wifi(self) -> bool:
+        if self.wifi_button is None: return True
+        if not command_exists("nmcli"):
+            self.wifi_button.set_label("Wi-Fi unavailable: nmcli missing"); self.wifi_button.set_sensitive(False); return True
+        ok, output = run_command(["nmcli", "-t", "-f", "WIFI", "general"])
+        if not ok:
+            self.wifi_button.set_label("Wi-Fi status unavailable"); self.wifi_button.set_sensitive(False); return True
+        enabled = output.strip().upper() == "ENABLED"
+        self.wifi_button.set_label(f"Wi-Fi   {'On' if enabled else 'Off'}  ·  Tap to toggle")
+        self.wifi_button.set_sensitive(True); return True
+    def _toggle_wifi(self, *_args) -> None:
+        ok, state = run_command(["nmcli", "-t", "-f", "WIFI", "general"])
+        if not ok: self._show_status("NetworkManager did not return Wi-Fi state."); return
+        target = "off" if state.upper() == "ENABLED" else "on"
+        ok, _ = run_command(["nmcli", "radio", "wifi", target])
+        if not ok: self._show_status("Could not change Wi-Fi. Check authorization and NetworkManager.")
+        self._refresh_wifi()
+    def _change_volume(self, _button: Gtk.Button, direction: str) -> None:
+        if not command_exists("wpctl"): self._show_status("Volume unavailable: wpctl is not installed."); return
+        delta = "5%+" if direction == "up" else "5%-"
+        ok, _ = run_command(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", delta])
+        if not ok: self._show_status("Could not change volume. Check that PipeWire is running.")
+    def _update_clock(self) -> bool:
+        if self.clock_label is not None:
+            self.clock_label.set_text(datetime.now().astimezone().strftime("%a  %H:%M"))
+        return True
+
+def main() -> int:
+    return LightShell().run(sys.argv)
+if __name__ == "__main__":
+    raise SystemExit(main())
