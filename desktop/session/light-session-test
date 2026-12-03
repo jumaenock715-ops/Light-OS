@@ -1,0 +1,7 @@
+#!/bin/sh
+# CI-only entry point: use the production session and shell with the launcher
+# opened for visual assertions. This wrapper is not the normal user session.
+set -eu
+export LIGHT_OS_TEST_MODE=1
+export LIGHT_OS_TEST_MARKER=/tmp/light-shell-ready
+exec /usr/bin/light-session
