@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <core><decoration>server</decoration><gap>0</gap></core>
+  <keyboard>
+    <keybind key="W-Return"><action name="Execute" command="foot"/></keybind>
+    <keybind key="W-e"><action name="Execute" command="light-shell"/></keybind>
+    <keybind key="W-q"><action name="Close"/></keybind>
+  </keyboard>
+</labwc_config>
