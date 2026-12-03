@@ -35,6 +35,7 @@ firmware-misc-nonfree
 labwc
 xwayland
 foot
+swaybg
 
 # Light Shell runtime
 python3
