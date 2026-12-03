@@ -12,15 +12,11 @@ A milestone is complete only when its acceptance tests pass and evidence is reco
 - [x] Add CI for documentation and desktop static checks.
 - [x] Establish artifact naming and SHA-256 output.
 
-**Exit criteria:** a clean checkout can run the documented validation pipeline.
-
 ### L0.2: Bootable Linux base
 - [x] Produce the first AMD64 live ISO through GitHub Actions.
 - [ ] Boot in VMware and verify the x86-64 target.
 - [ ] Verify user creation, storage, network, logs and service supervision.
 - [ ] Add automated boot smoke tests.
-
-**Exit criteria:** repeatable boot and shutdown, with no critical service failures.
 
 ## L1 — Native Linux environment
 
@@ -52,8 +48,6 @@ A milestone is complete only when its acceptance tests pass and evidence is reco
 - [ ] Application management.
 - [ ] Power and battery information where hardware exposes it.
 
-**Exit criteria:** visible settings change real system state and report failures accurately.
-
 ## L2 — Android / Ethereal environment
 
 ### L2.1: Runtime feasibility prototypes
@@ -74,8 +68,6 @@ A milestone is complete only when its acceptance tests pass and evidence is reco
 - [ ] Android Settings.
 - [ ] Quick Settings and notification shade.
 - [ ] Navigation and application lifecycle controls.
-
-**Exit criteria:** a functioning Android environment, not a mock launcher or individual app window.
 
 ## L3 — Integration
 - [ ] Session switching and background lifecycle policy.
