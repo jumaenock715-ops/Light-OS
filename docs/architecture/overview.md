@@ -6,8 +6,6 @@
 
 Light OS has a Linux host system and a managed Android environment. They share physical hardware but do not share unrestricted process privileges or application data.
 
-The intended architecture is shown below:
-
     LIGHT OS
     NORMAL USER                         ETHEREAL USER
     Light Shell                         Ethereal Launcher
@@ -27,7 +25,7 @@ The intended architecture is shown below:
                                   |
                        Linux kernel and drivers
 
-The diagram describes the target boundaries. It does not imply that all services or bridges already exist.
+This is the target architecture, not a claim that all components already exist.
 
 ## 2. Linux host
 
@@ -47,11 +45,11 @@ The compositor is separate from Light Shell. A shell crash must not require repl
 
 ## 3. Normal User session
 
-The Normal User is a Linux desktop session. The first implementation is in desktop/light-shell/light_shell.py.
+The first implementation is in desktop/light-shell/light_shell.py.
 
 Implemented in source:
 
-- A continuous bottom Wayland layer-shell panel.
+- Continuous bottom Wayland layer-shell panel.
 - Centered application launcher with live search through installed desktop entries.
 - Native application launching through GIO.
 - Terminal shortcut using foot.
@@ -103,7 +101,7 @@ Keeping Android alive in the background is a policy goal, not an unconditional p
 
 ## 6. Integration bridges
 
-Cross-environment communication must use narrow, documented interfaces. Planned bridges include:
+Cross-environment communication must use narrow, documented interfaces.
 
 | Bridge | Required behaviour |
 |---|---|
