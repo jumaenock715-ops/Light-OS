@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-if [ -z "\${XDG_RUNTIME_DIR:-}" ] || [ ! -d "$XDG_RUNTIME_DIR" ]; then
+if [ -z "${XDG_RUNTIME_DIR:-}" ] || [ ! -d "$XDG_RUNTIME_DIR" ]; then
     echo "Light OS session requires a valid XDG_RUNTIME_DIR." >&2
     exit 1
 fi
