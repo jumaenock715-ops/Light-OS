@@ -4,7 +4,7 @@ from __future__ import annotations
 import shutil, subprocess, sys
 from datetime import datetime
 from ctypes import CDLL
-CDLL("libgtk4-layer-shell.so")
+CDLL("libgtk4-layer-shell.so.0")
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
@@ -66,6 +66,7 @@ class LightShell(Gtk.Application):
         LayerShell.init_for_window(window)
         LayerShell.set_namespace(window, namespace)
         LayerShell.set_layer(window, LayerShell.Layer.TOP)
+        LayerShell.set_keyboard_mode(window, LayerShell.KeyboardMode.ON_DEMAND)
     def _build_panel(self) -> None:
         self.panel = Gtk.ApplicationWindow(application=self)
         self.panel.set_title("Light Shell")
