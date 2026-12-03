@@ -28,6 +28,7 @@ install -D -m 0644 "${ROOT_DIR}/desktop/light-shell/light_shell.py" "${INCLUDES}
 install -D -m 0755 "${ROOT_DIR}/desktop/labwc/autostart" "${INCLUDES}/etc/xdg/labwc/autostart"
 install -D -m 0644 "${ROOT_DIR}/desktop/labwc/rc.xml" "${INCLUDES}/etc/xdg/labwc/rc.xml"
 install -D -m 0755 "${ROOT_DIR}/desktop/session/light-session" "${INCLUDES}/usr/bin/light-session"
+install -D -m 0755 "${ROOT_DIR}/desktop/session/light-session-test" "${INCLUDES}/usr/bin/light-session-test"
 install -D -m 0755 "${ROOT_DIR}/desktop/session/light-shell" "${INCLUDES}/usr/bin/light-shell"
 install -D -m 0644 "${ROOT_DIR}/desktop/session/light-os.desktop" "${INCLUDES}/usr/share/wayland-sessions/light-os.desktop"
 cd -- "${WORK_DIR}"
