@@ -25,3 +25,15 @@ jobs:
         run: sh -n desktop/session/light-session desktop/labwc/autostart
       - name: Parse labwc XML
         run: python3 -c 'import xml.etree.ElementTree as ET; ET.parse("desktop/labwc/rc.xml")'
+  desktop-runtime:
+    name: Verify Debian GTK Layer Shell runtime dependencies
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify Debian Trixie GTK introspection imports
+        run: |
+          docker run --rm debian:trixie bash -euc '
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+              python3-gi gir1.2-gtk-4.0 gir1.2-gtk4layershell-1.0 libgtk4-layer-shell0
+            /usr/bin/python3 -c "from ctypes import CDLL; CDLL(\"libgtk4-layer-shell.so.0\"); import gi; gi.require_version(\"Gtk\", \"4.0\"); gi.require_version(\"Gtk4LayerShell\", \"1.0\"); from gi.repository import Gtk4LayerShell; print(Gtk4LayerShell.get_major_version())"
+          '
