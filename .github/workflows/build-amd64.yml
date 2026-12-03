@@ -61,7 +61,25 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: light-os-amd64-live
-          path: out
+          path: out/downloaded-artifact
+      - name: Normalize downloaded ISO artifact
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p out
+          echo "Downloaded artifact contents:"
+          find out/downloaded-artifact -type f -printf '%P (%s bytes)\\n' | sort
+          ISO_SOURCE="$(find out/downloaded-artifact -type f -name 'Light-OS-amd64-live.iso' -print -quit)"
+          SHA_SOURCE="$(find out/downloaded-artifact -type f -name 'Light-OS-amd64-live.iso.sha256' -print -quit)"
+          if [[ -z "$ISO_SOURCE" || -z "$SHA_SOURCE" ]]; then
+            echo "ERROR: ISO or checksum is missing from downloaded artifact." >&2
+            exit 1
+          fi
+          install -m 0644 "$ISO_SOURCE" out/Light-OS-amd64-live.iso
+          install -m 0644 "$SHA_SOURCE" out/Light-OS-amd64-live.iso.sha256
+          echo "Normalized artifact contents:"
+          ls -lh out/Light-OS-amd64-live.iso out/Light-OS-amd64-live.iso.sha256
+          (cd out && sha256sum --check Light-OS-amd64-live.iso.sha256)
       - name: Install QEMU
         run: |
           sudo apt-get update
