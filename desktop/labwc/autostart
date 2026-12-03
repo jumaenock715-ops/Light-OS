@@ -1,0 +1,3 @@
+#!/bin/sh
+# Start the shell as the user's unprivileged session process.
+light-shell &
