@@ -1,20 +1,27 @@
 name: Light OS CI
-
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   documentation:
     name: Validate project documentation
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
       - name: Validate local Markdown links
         run: python3 scripts/ci/validate_docs.py
+  desktop-static:
+    name: Validate Light Shell source and session files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile-check Python source
+        run: python3 -m py_compile desktop/light-shell/light_shell.py
+      - name: Syntax-check session scripts
+        run: sh -n desktop/session/light-session desktop/labwc/autostart
+      - name: Parse labwc XML
+        run: python3 -c 'import xml.etree.ElementTree as ET; ET.parse("desktop/labwc/rc.xml")'
