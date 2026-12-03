@@ -40,7 +40,7 @@ lb config \
     --archive-areas "main contrib non-free-firmware" \
     --debian-installer false \
     --apt-recommends false \
-    --bootappend-live "boot=live components username=light hostname=light-os locales=en_US.UTF-8 keyboard-layouts=us" \
+    --bootappend-live "boot=live components username=light hostname=light-os locales=en_US.UTF-8 keyboard-layouts=us console=tty0 console=ttyS0,115200n8" \
     --iso-application "Light OS" \
     --iso-publisher "Light OS Project" \
     --iso-volume "LIGHT_OS_01"
