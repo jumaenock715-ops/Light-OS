@@ -15,7 +15,7 @@ for command in qemu-system-x86_64 sha256sum grep; do
 done
 
 [[ -s "$ISO" ]] || { printf 'Missing or empty ISO: %s\n' "$ISO" >&2; exit 2; }
-sha256sum --check "${ISO}.sha256"
+(cd "$(dirname "$ISO")" && sha256sum --check "$(basename "$ISO").sha256")
 mkdir -p "$LOG_DIR"
 : > "$SERIAL_LOG"
 
