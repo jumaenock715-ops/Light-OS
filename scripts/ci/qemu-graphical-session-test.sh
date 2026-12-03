@@ -67,7 +67,7 @@ deadline = time.monotonic() + 150
 
 while time.monotonic() < deadline:
     try:
-        client = api.connect("127.0.0.1", port=5901, timeout=5)
+        client = api.connect("127.0.0.1::5901")
         break
     except Exception:
         time.sleep(2)
