@@ -1,79 +1,74 @@
 # Light OS — System Architecture
 
-**Status:** Proposed architecture; subject to implementation tests and hardware validation.
+**Status:** The Linux foundation and first Light Shell prototype are implemented in source. Runtime and hardware validation remain pending.
 
 ## 1. System model
 
 Light OS has a Linux host system and a managed Android environment. They share physical hardware but do not share unrestricted process privileges or application data.
 
-```text
-                         LIGHT OS
-+--------------------------------------------------------------+
-|                         User interfaces                      |
-|                                                              |
-|  NORMAL USER                         ETHEREAL USER            |
-|  +--------------------------+        +----------------------+ |
-|  | Light Shell              |        | Ethereal Launcher    | |
-|  | Taskbar / Launcher       |        | Android System UI    | |
-|  | Linux Settings           |        | Android Settings     | |
-|  | Linux applications       |        | Android applications | |
-|  +-------------+------------+        +-----------+----------+ |
-|                |                                 |            |
-|  +-------------v------------+        +-----------v----------+ |
-|  | Wayland session          |        | Android framework    | |
-|  | Native Linux services    |        | ART / system services| |
-|  +-------------+------------+        +-----------+----------+ |
-|                |                                 |            |
-|  +-------------v-----------------+   +-----------v----------+ |
-|  | Linux host services          |   | Managed Android      | |
-|  | systemd / D-Bus / PipeWire   |   | runtime / namespaces | |
-|  | Network / storage / devices  |   | Binder / HAL layer   | |
-|  +---------------+--------------+   +-----------+----------+ |
-|                  |                              |            |
-|                  +----------+  +----------------+            |
-|                             |  |                             |
-|                  +----------v--v----------------+             |
-|                  | Permission-checked bridges   |             |
-|                  | Files / clipboard / audio    |             |
-|                  | notifications / input        |             |
-|                  +---------------+--------------+             |
-|                                  |                            |
-|                  +---------------v--------------+             |
-|                  | Linux kernel and device      |             |
-|                  | drivers / firmware           |             |
-|                  +------------------------------+             |
-+--------------------------------------------------------------+
-```
+The intended architecture is shown below:
 
-The diagram describes intended boundaries. It does not imply that these services or bridges currently exist.
+    LIGHT OS
+    NORMAL USER                         ETHEREAL USER
+    Light Shell                         Ethereal Launcher
+    Taskbar / Launcher                  Android System UI
+    Linux Settings                      Android Settings
+    Linux applications                  Android applications
+           |                                      |
+    Wayland session                       Android framework
+    Native Linux services                 ART / system services
+           |                                      |
+    Linux host services                   Managed Android runtime
+    systemd / D-Bus / PipeWire            Binder / namespaces / HAL
+           |                                      |
+           +---------- Permission-checked bridges+
+                      Files / clipboard / audio
+                      notifications / input
+                                  |
+                       Linux kernel and drivers
+
+The diagram describes the target boundaries. It does not imply that all services or bridges already exist.
 
 ## 2. Linux host
 
 The host is responsible for boot, hardware, storage, networking, users, security policy, updates, recovery and the native Linux desktop.
 
-Initial choices under evaluation:
+Current implementation direction:
 
-- Debian stable as the base distribution.
+- Debian GNU/Linux 13 (Trixie) for the AMD64 development image.
 - systemd for service supervision and boot.
 - Wayland for the display protocol.
-- A custom Light Shell, with Qt 6 / Qt Quick as the initial UI technology candidate.
-- PipeWire for audio routing, subject to platform compatibility.
-- D-Bus for Linux service communication where appropriate.
+- labwc as the initial wlroots-based compositor.
+- GTK 4 and GTK 4 Layer Shell for the first Light Shell implementation.
+- PipeWire and WirePlumber for host audio.
+- D-Bus for Linux service communication.
 
-The Linux environment must remain functional when Android is stopped, unavailable or crashed.
+The compositor is separate from Light Shell. A shell crash must not require replacing the compositor or rebooting the host.
 
 ## 3. Normal User session
 
-The Normal User is a Linux desktop session. It includes:
+The Normal User is a Linux desktop session. The first implementation is in desktop/light-shell/light_shell.py.
 
-- A continuous bottom taskbar with centered controls.
-- A translucent launcher window with Recents, Search and an Apps view.
-- A separate Quick Settings and notifications panel.
-- Real settings backed by host services and hardware interfaces.
-- Native Linux applications, file manager and terminal.
-- An Android-session entry point that asks the session manager to start or switch to Ethereal User.
+Implemented in source:
 
-The shell must not fake controls. A control is only exposed as operational when it is connected to a real service and reports its state.
+- A continuous bottom Wayland layer-shell panel.
+- Centered application launcher with live search through installed desktop entries.
+- Native application launching through GIO.
+- Terminal shortcut using foot.
+- Host clock.
+- Wi-Fi state and toggle through NetworkManager (nmcli).
+- Volume adjustment through PipeWire's wpctl.
+- Neutral Wayland background through swaybg.
+
+Not yet implemented:
+
+- Window/task tracking, Recents and workspace controls.
+- Full Settings application.
+- Notification daemon and grouped actionable notifications.
+- Brightness, Bluetooth, battery and display controls.
+- Power menu and session lifecycle supervision.
+
+A control must not be shown as operational unless it reads and changes real host state.
 
 ## 4. Ethereal User session
 
@@ -127,15 +122,13 @@ Each bridge needs an interface specification, failure handling and tests before 
 
 The Linux host is authoritative for hardware and system administration. Android applications must not receive unrestricted host root access. Android app data must remain separate from Linux home directories. Cross-environment access must be mediated, logged where appropriate and revocable.
 
-See [../../SECURITY.md](../../SECURITY.md).
+See SECURITY.md.
 
 ## 8. Architecture decisions still open
 
-The following must be resolved through prototypes and evidence, not assumptions:
-
 1. Android implementation strategy per architecture and device class.
 2. Kernel baseline and required Android kernel features.
-3. Wayland compositor and shell process architecture.
+3. Long-term compositor and shell process architecture.
 4. ARM64 boot chain, firmware and vendor driver strategy.
 5. Android graphics and audio integration strategy.
 6. Installer and partitioning model for each supported device class.
@@ -144,4 +137,4 @@ The following must be resolved through prototypes and evidence, not assumptions:
 
 ## 9. Design rule
 
-Prefer a small number of well-defined services with explicit APIs over a monolithic shell. Keep UI code separate from privileged hardware and system operations. Every privileged operation must have a defined caller, authorization rule, error path and test.
+Prefer a small number of well-defined services with explicit APIs over a monolithic shell. Keep UI code separate from privileged system operations. Every privileged operation must have a defined caller, authorization rule, error path and test.
