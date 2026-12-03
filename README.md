@@ -7,7 +7,7 @@
 
 The project aims to support ARM64 phones and tablets first, while also developing an x86-64/AMD64 edition for computers and tablets. Hardware support will be qualified per device; universal compatibility is not assumed.
 
-> **Project status: Architecture and foundation stage.** This repository is being initialized. A feature is not considered implemented until its code, build, tests and documented acceptance criteria demonstrate that it works.
+> **Project status: Linux foundation and first desktop prototype.** A feature is not considered complete until its code, build, tests and documented acceptance criteria demonstrate that it works.
 
 ## Core principles
 
@@ -22,7 +22,9 @@ The project aims to support ARM64 phones and tablets first, while also developin
 
 ### Normal User — Linux
 
-The Linux desktop is planned around a continuous bottom taskbar with centered controls and a translucent launcher containing Recents, Search and Apps. A separate right-side panel provides Quick Settings and notifications. Linux terminal and native applications remain available.
+The target desktop has a continuous bottom taskbar with centered controls, a translucent launcher with Recents, Search and Apps, and a separate right-side Quick Settings and notification panel. Linux terminal and native applications remain available.
+
+The first Light Shell prototype now provides a Wayland panel, installed-application search and launching, a clock, a terminal shortcut, Wi-Fi control through NetworkManager and volume control through PipeWire. Window tracking, Recents, notifications, full Settings and mobile interaction remain future work.
 
 ### Ethereal User — Android
 
@@ -30,35 +32,36 @@ The Android environment is planned as a complete session, not simply an Android 
 
 ## Initial technical direction
 
-- Linux base: Debian, with the exact stable release and package baseline pinned in build manifests.
+- Linux base: Debian GNU/Linux 13 (Trixie) for the current AMD64 development target.
 - Init and service management: systemd.
-- Desktop protocol: Wayland.
-- Desktop shell: custom Light Shell, with Qt 6 / Qt Quick under evaluation.
+- Display protocol: Wayland.
+- Initial compositor: labwc, a lightweight wlroots-based stacking compositor.
+- First shell UI: GTK 4 with GTK 4 Layer Shell, providing actual Wayland layer surfaces for the panel and popovers.
+- Audio: PipeWire and WirePlumber.
 - Android: AOSP-derived Android userspace and runtime. Existing projects such as Waydroid may be evaluated as references or interim components, but must pass the project's architecture, security and device-support requirements before adoption.
 - Packaging: Debian packages and APT for the Linux base.
-- Build automation: GitHub Actions for suitable CI tasks; resource-intensive Android builds may require dedicated build machines.
 
-These are engineering directions, not claims that the components have already been implemented.
+The GTK/labwc combination is the first implementation choice for the desktop prototype. It does not prevent later components from using Qt where Qt is a better fit.
 
 ## Repository map
 
-See [docs/architecture/overview.md](docs/architecture/overview.md) for the architecture and [docs/roadmap.md](docs/roadmap.md) for staged development.
+See docs/architecture/overview.md for the architecture and docs/roadmap.md for staged development.
 
 ## Development status
 
 | Area | Status |
 |---|---|
-| Project definition and repository foundation | In progress |
-| Linux base image build configuration | Implemented; ISO build and boot validation pending |
-| Light Shell and desktop | Not implemented |
+| Project and architecture foundation | Implemented |
+| Debian AMD64 base image configuration | Implemented; ISO boot test pending |
+| Wayland compositor and Light Shell prototype | Implemented; runtime validation pending |
+| Full desktop settings, notifications and window tracking | Not implemented |
 | Android runtime and Ethereal session | Not implemented |
 | Linux–Android integration | Not implemented |
-| Installer and recovery | Not implemented |
-| Device support and release qualification | Not implemented |
+| Installer, recovery and device qualification | Not implemented |
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes. Security boundaries and threat assumptions are documented in [SECURITY.md](SECURITY.md).
+Read CONTRIBUTING.md before submitting changes. Security boundaries and threat assumptions are documented in SECURITY.md.
 
 ## License
 
