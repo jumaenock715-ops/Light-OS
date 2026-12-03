@@ -1,44 +1,49 @@
 # Light OS Development Roadmap
 
-This roadmap is a sequence of verifiable engineering milestones. A milestone is complete only when its acceptance tests pass and evidence is recorded.
+A milestone is complete only when its acceptance tests pass and evidence is recorded.
 
 ## L0 — Foundations
 
 ### L0.1: Repository and build foundation
 - [x] Create independent Light OS repository.
-- [x] Establish initial project and architecture documentation.
-- [ ] Select and document the exact Debian stable package baseline.
-- [ ] Add coding standards, dependency policy and reproducible build metadata.
-- [ ] Add CI for formatting, static checks and documentation validation.
-- [ ] Establish artifact naming, checksums and build logs.
+- [x] Establish project and architecture documentation.
+- [ ] Pin an immutable Debian package snapshot and record the package manifest.
+- [x] Add coding standards and dependency policy.
+- [x] Add CI for documentation and desktop static checks.
+- [x] Establish artifact naming and SHA-256 output.
 
 **Exit criteria:** a clean checkout can run the documented validation pipeline.
 
 ### L0.2: Bootable Linux base
-- [ ] Produce and validate the first minimal bootable ISO (automated build currently being debugged).
-- [ ] Boot in VMware and verify the supported x86-64 target.
+- [x] Produce the first AMD64 live ISO through GitHub Actions.
+- [ ] Boot in VMware and verify the x86-64 target.
 - [ ] Verify user creation, storage, network, logs and service supervision.
 - [ ] Add automated boot smoke tests.
-- [ ] Document known limitations and recovery procedure.
 
 **Exit criteria:** repeatable boot and shutdown, with no critical service failures.
 
 ## L1 — Native Linux environment
 
 ### L1.1: Display and session
-- [ ] Start a Wayland session.
-- [ ] Implement Light Shell process lifecycle and crash recovery.
-- [ ] Verify keyboard, pointer, touch where available, display scaling and rotation.
+- [x] Add labwc Wayland compositor to the AMD64 image package set.
+- [x] Add a Light OS Wayland session descriptor and labwc session configuration.
+- [x] Add GTK 4 Layer Shell runtime dependencies.
+- [ ] Validate session startup, display, keyboard and pointer in a real compositor session.
+- [ ] Implement shell process supervision and crash recovery.
+- [ ] Verify scaling, touch and rotation on supported hardware.
 
 ### L1.2: Desktop shell
-- [ ] Continuous bottom taskbar with centered controls.
-- [ ] Translucent launcher with Recents, Search and Apps.
-- [ ] Separate Quick Settings and notification panel.
-- [ ] Working power menu: shutdown, restart and sleep where supported.
-- [ ] Native application launching and window management.
+- [x] Implement first continuous bottom panel as a Wayland layer surface.
+- [x] Implement centered application launcher and installed-app search.
+- [x] Launch native apps through desktop entries.
+- [x] Add host clock, terminal shortcut, NetworkManager Wi-Fi toggle and PipeWire volume controls.
+- [ ] Add task/window tracking and Recents.
+- [ ] Add full Quick Settings and a notification daemon/panel.
+- [ ] Add working power menu and window/workspace controls.
+- [ ] Refine translucent launcher, animation and responsive layout.
 
 ### L1.3: Real system settings
-- [ ] Network and Wi-Fi.
+- [ ] Network and Wi-Fi settings application.
 - [ ] Display, brightness and orientation.
 - [ ] Audio and output devices.
 - [ ] Users and accounts.
@@ -73,7 +78,6 @@ This roadmap is a sequence of verifiable engineering milestones. A milestone is 
 **Exit criteria:** a functioning Android environment, not a mock launcher or individual app window.
 
 ## L3 — Integration
-
 - [ ] Session switching and background lifecycle policy.
 - [ ] Permission-aware shared files.
 - [ ] Clipboard bridge.
@@ -83,10 +87,7 @@ This roadmap is a sequence of verifiable engineering milestones. A milestone is 
 - [ ] Network policy.
 - [ ] Hardware access policy.
 
-**Exit criteria:** integration tests demonstrate reliable operation and isolation.
-
 ## L4 — Installation, updates and recovery
-
 - [ ] Installer for each explicitly supported platform.
 - [ ] Partitioning and bootloader documentation.
 - [ ] Update and rollback mechanism.
@@ -94,22 +95,12 @@ This roadmap is a sequence of verifiable engineering milestones. A milestone is 
 - [ ] Integrity checks and checksums.
 - [ ] Data-preserving upgrade tests.
 
-**Exit criteria:** a user can install, boot, update, recover and uninstall or roll back using documented procedures.
-
 ## L5 — Device qualification and release
 
 Each device must have its own support record covering boot, display, touch, storage, Wi-Fi, Bluetooth, audio, camera, sensors, suspend/resume, charging, thermal behaviour and Android compatibility.
 
-A device is not declared supported because the CPU architecture matches. Release status must be based on actual testing.
+No device is declared supported solely because its CPU architecture matches.
 
 ## Release gates
 
-No release may be described as stable until it passes:
-- Repeated cold boots and clean shutdowns.
-- Installation and recovery tests.
-- Suspend/resume and power tests where supported.
-- Linux application and desktop tests.
-- Android installation, lifecycle and isolation tests.
-- Files, clipboard, audio, notification and input integration tests.
-- Security review of privileged interfaces.
-- Upgrade and rollback tests.
+A stable release must pass repeated boot/shutdown, installation/recovery, suspend/resume where supported, Linux desktop and application tests, Android lifecycle and isolation tests, cross-environment integration tests, security review and update/rollback tests.
