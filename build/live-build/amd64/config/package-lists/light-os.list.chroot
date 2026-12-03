@@ -37,6 +37,13 @@ xwayland
 foot
 swaybg
 
+# Native desktop applications: real launch targets, not placeholder entries
+thunar
+mousepad
+gnome-calculator
+pavucontrol
+network-manager-gnome
+
 # Light Shell runtime
 python3
 python3-gi
