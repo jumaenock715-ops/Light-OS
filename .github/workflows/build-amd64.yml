@@ -23,7 +23,7 @@ jobs:
       - name: Build live ISO in a privileged Debian container
         run: |
           docker run --privileged --rm \
-            --volume "\${GITHUB_WORKSPACE}:/workspace" \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
             --workdir /workspace \
             debian:trixie \
             bash -euo pipefail -c '
