@@ -22,7 +22,7 @@ jobs:
       - name: Compile-check Python source
         run: python3 -m py_compile desktop/light-shell/light_shell.py
       - name: Syntax-check session scripts
-        run: sh -n desktop/session/light-session desktop/labwc/autostart
+        run: sh -n desktop/session/light-session desktop/session/light-shell desktop/labwc/autostart
       - name: Parse labwc XML
         run: python3 -c 'import xml.etree.ElementTree as ET; ET.parse("desktop/labwc/rc.xml")'
   desktop-runtime:
