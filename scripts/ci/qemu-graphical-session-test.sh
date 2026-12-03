@@ -74,6 +74,10 @@ while time.monotonic() < deadline:
 if client is None:
     raise SystemExit("FAIL: QEMU VNC display did not become available.")
 
+def type_text(value):
+    for character in value:
+        client.keyPress("minus" if character == "-" else character)
+
 def capture_text():
     client.captureScreen(str(screenshot))
     result = run(["tesseract", str(screenshot), "stdout"], check=True,
@@ -90,13 +94,13 @@ try:
         screen_text = capture_text()
         normalized = screen_text.casefold()
         if "login:" in normalized:
-            client.typeText("light")
+            type_text("light")
             client.keyPress("enter")
             time.sleep(2)
             screen_text = capture_text()
             if "password:" in screen_text.casefold():
                 # live-config's default live-user password.
-                client.typeText("live")
+                type_text("live")
                 client.keyPress("enter")
             break
         if re.search(r"light@light-os|light-os:.*[$#]", normalized):
@@ -113,7 +117,7 @@ try:
 
     # This starts the installed labwc session. The test flag only opens the
     # production launcher automatically; it does not replace any UI widgets.
-    client.typeText("LIGHT_OS_TEST_MODE=1 LIGHT_OS_TEST_MARKER=/tmp/light-shell-ready light-session")
+    type_text("light-session-test")
     client.keyPress("enter")
 
     render_deadline = time.monotonic() + 180
