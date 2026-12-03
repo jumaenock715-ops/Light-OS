@@ -58,5 +58,10 @@ install -m 0644 -- "${BUILT_ISO}" "${FINAL_ISO}"
 printf '%s\n' '==> Validating ISO image'
 file "${FINAL_ISO}"
 xorriso -indev "${FINAL_ISO}" -toc
-sha256sum "${FINAL_ISO}" | tee "${FINAL_ISO}.sha256"
+# Store a relocatable checksum: the ISO is downloaded into a different path
+# by CI and by users, so never embed the build container's absolute path.
+(
+    cd -- "${OUTPUT_DIR}"
+    sha256sum -- "${ISO_NAME}" | tee "${ISO_NAME}.sha256"
+)
 printf '\nBuild complete: %s\n' "${FINAL_ISO}"
