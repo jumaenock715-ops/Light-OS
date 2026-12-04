@@ -9,13 +9,13 @@ Light Shell is the host-side panel and launcher for the Normal User session.
 - Centered launcher with Recents, Search and Apps views; recent application choices persist in the user session state directory.
 - Applications launch through registered desktop entries using GIO.
 - Live taskbar window list uses the wlroots foreign-toplevel protocol through `wlrctl`; selecting a window asks labwc to focus it.
-- Four labwc workspaces can be selected from the panel or with Super+1–4. Super+Shift+1–4 sends the active window to a workspace without switching to it.
+- Four labwc workspaces can be selected from the panel using `wtype` virtual-keyboard events or with Super+1–4. Super+Shift+1–4 sends the active window to a workspace without switching to it.
 - Terminal button starts foot; clock displays host local time.
 - Quick Settings reads and toggles Wi-Fi through NetworkManager (nmcli).
 - Volume buttons adjust the default PipeWire sink through wpctl.
 - labwc starts a neutral swaybg background and the shell at session startup.
 
-Window tracking and workspace controls require the packaged `wlrctl` utility and a compositor exposing the relevant wlroots protocols. The taskbar currently shows up to five window titles and focuses by app ID plus title; it does not yet expose per-window workspace membership or live workspace highlighting.
+Window tracking requires the packaged `wlrctl` utility and a compositor exposing the foreign-toplevel protocol. Panel workspace buttons use packaged `wtype` to emit Super+number key events through the Wayland virtual-keyboard protocol; the labwc keyboard bindings remain the fallback. The taskbar currently shows up to five window titles and focuses by app ID plus title; it does not yet expose per-window workspace membership or live workspace highlighting.
 
 Controls report unavailable when their host command or service is missing. No fake battery, brightness, Bluetooth, or notification controls are exposed yet.
 
@@ -23,7 +23,7 @@ Controls report unavailable when their host command or service is missing. No fa
 
 - Wayland compositor implementing zwlr_layer_shell_v1 and zwlr_foreign_toplevel_management_v1 (labwc is the initial compositor).
 - GTK 4, PyGObject and GTK 4 Layer Shell introspection/shared library.
-- `wlrctl`, NetworkManager, PipeWire/wpctl, foot and swaybg.
+- `wlrctl`, `wtype`, NetworkManager, PipeWire/wpctl, foot and swaybg.
 
 ## Starting a development session
 
