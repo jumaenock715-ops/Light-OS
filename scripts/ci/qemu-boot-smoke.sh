@@ -34,7 +34,7 @@ qemu-system-x86_64 \
     -smp 2 \
     -vga std \
     -cdrom "$ISO" \
-    -boot order=d,menu=on \
+    -boot order=d,menu=off \
     -display none \
     -vnc 127.0.0.1:1 \
     -serial "file:$SERIAL_LOG" \
@@ -73,17 +73,30 @@ if client is None:
     raise SystemExit(1)
 
 try:
-    for index in range(36):
+    index = 0
+    capture_deadline = time.monotonic() + 700
+    while time.monotonic() < capture_deadline:
         shot = directory / f"vga-{index:02d}.png"
         textfile = directory / f"vga-{index:02d}.txt"
         client.captureScreen(str(shot))
         result = run(["tesseract", str(shot), "stdout"], capture_output=True,
                      text=True, check=False)
         textfile.write_text(result.stdout, encoding="utf-8")
+        index += 1
         normalized = result.stdout.casefold()
         if "light-os login:" in normalized or "login:" in normalized:
             (directory / "login-detected").write_text(result.stdout, encoding="utf-8")
             break
+        # Some headless QEMU boots remain at the Debian live boot menu.
+        # Send Enter whenever OCR still sees the prompt; this is safe to retry
+        # and avoids a single missed VNC key event stalling the whole smoke test.
+        if "press enter to boot" in normalized:
+            (directory / "boot-menu-before-enter.txt").write_text(result.stdout, encoding="utf-8")
+            with (directory / "boot-menu-keypresses.log").open("a", encoding="utf-8") as events:
+                events.write(f"frame {index}: sent Enter\\n")
+            client.keyPress("enter")
+            time.sleep(3)
+            continue
         time.sleep(20)
 finally:
     client.disconnect()
