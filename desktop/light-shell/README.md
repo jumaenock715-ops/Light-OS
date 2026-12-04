@@ -6,7 +6,7 @@ Light Shell is the host-side panel and launcher for the Normal User session.
 
 - GTK 4 application running as a Wayland layer-shell surface.
 - Continuous bottom panel reserves its screen area from maximized windows.
-- Centered application launcher with live search over installed desktop applications.
+- Centered launcher with Recents, Search and Apps views; recent application choices persist in the user session state directory.
 - Applications launch through registered desktop entries using GIO.
 - Terminal button starts foot; clock displays host local time.
 - Quick Settings reads and toggles Wi-Fi through NetworkManager (nmcli).
@@ -35,12 +35,11 @@ To run only the shell inside an existing compatible Wayland session:
 
 ## Current limitations
 
-- No taskbar window tracking or workspace switcher.
-- No Recents view yet; launcher currently lists and searches installed applications.
+- No taskbar window tracking or workspace switcher yet.
 - No notification daemon/panel integration or Settings application.
 - Wi-Fi changes depend on NetworkManager policy and user authorization.
 - No Android session controls until the Ethereal runtime exists.
-- Runtime interaction has not yet been validated in a booted VMware session.
+- Runtime interaction has not yet been validated on physical hardware.
 
 ## Validation
 
