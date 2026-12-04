@@ -16,7 +16,6 @@ A milestone is complete only when its acceptance tests pass and evidence is reco
 - [x] Produce the first AMD64 live ISO through GitHub Actions.
 - [ ] Boot in VMware and verify the x86-64 target.
 - [ ] Verify user creation, storage, network, logs and service supervision.
-- [ ] Add automated boot smoke tests.
 
 ## L1 — Native Linux environment
 
