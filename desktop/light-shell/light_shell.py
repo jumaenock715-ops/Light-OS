@@ -337,10 +337,12 @@ class LightShell(Gtk.Application):
             self.launcher.popup()
 
     def _switch_workspace(self, _button: Gtk.Button, number: int) -> None:
-        if not command_exists("wlrctl"):
-            self._show_status("Workspace switching unavailable: wlrctl is not installed.")
+        # wtype emits an actual virtual-keyboard key press; wlrctl's "type"
+        # command is intended for text entry and is not a reliable shortcut API.
+        if not command_exists("wtype"):
+            self._show_status("Workspace buttons require wtype; use Super+1–4 meanwhile.")
             return
-        ok, error = run_command(["wlrctl", "keyboard", "type", str(number), "SUPER"])
+        ok, error = run_command(["wtype", "-M", "logo", "-k", str(number), "-m", "logo"])
         if not ok:
             self._show_status(f"Could not switch to workspace {number}: {error}")
 
