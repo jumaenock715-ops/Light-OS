@@ -84,6 +84,14 @@ try:
         if "light-os login:" in normalized or "login:" in normalized:
             (directory / "login-detected").write_text(result.stdout, encoding="utf-8")
             break
+        # The live ISO can stop at the bootloader menu in headless QEMU.
+        # Advance it once when OCR confirms the menu is waiting for Enter.
+        if "press enter to boot" in normalized and not (directory / "boot-enter-sent").exists():
+            (directory / "boot-menu-before-enter.txt").write_text(result.stdout, encoding="utf-8")
+            client.keyPress("enter")
+            (directory / "boot-enter-sent").write_text("Enter sent to boot menu.\\n", encoding="utf-8")
+            time.sleep(5)
+            continue
         time.sleep(20)
 finally:
     client.disconnect()
