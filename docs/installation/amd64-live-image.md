@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The first Light OS image is a Debian 13 (Trixie) AMD64 live image. It is intended for initial boot and hardware discovery in a virtual machine, especially VMware Workstation. It is not yet an installer and does not contain the Light Shell or Android environment.
+The first Light OS image is a Debian 13 (Trixie) AMD64 live image. It is intended for initial boot and hardware discovery on a physical AMD64 computer. It is not yet an installer and does not contain the Android environment. The Light Shell is included, but its operation must be validated on target hardware.
 
 ## Included foundation
 
@@ -46,15 +46,15 @@ Open the repository's **Actions** tab and run **Build AMD64 Linux foundation** u
 
 The build currently uses the Debian Trixie repositories at build time. It is therefore not yet bit-for-bit reproducible: package versions can change as Debian publishes updates. Pinning an immutable Debian snapshot and recording the full package manifest is a required follow-up before release builds.
 
-## Boot in VMware Workstation
+## Boot on a physical AMD64 machine
 
-1. Create a new virtual machine.
-2. Select Linux and Debian 64-bit as the guest type.
-3. Allocate at least 2 virtual CPU cores and 4 GB RAM for initial testing; 8 GB is preferable if available.
-4. Create a virtual disk of at least 25 GB for later installation experiments. The live ISO itself does not install to this disk.
-5. Attach `Light-OS-amd64-live.iso` as the virtual CD/DVD.
-6. Use UEFI firmware if available; the image is intended to be hybrid-bootable.
-7. Boot the VM and select the default live entry.
+1. Write `Light-OS-amd64-live.iso` to a USB drive using a trusted image-writing utility. This erases the selected USB drive.
+2. Connect the USB drive to the test computer.
+3. Open the machine's one-time boot menu and select the USB device.
+4. Use the default Light OS live boot entry.
+5. Record the machine model, CPU, RAM, firmware mode and any boot errors.
+
+Do not install over an existing operating system during this initial test. Use the live session only; installation and disk partitioning are not part of this milestone.
 
 The initial live session uses the live-config default account settings. Treat this as a disposable development image: do not store personal data or expose remote services. This image is not a secure daily-use installation.
 
@@ -77,8 +77,8 @@ dmesg --level=err,warn
 Confirm that:
 - The system boots to a usable live console.
 - The kernel and systemd are running.
-- The virtual network adapter is detected and obtains connectivity when DHCP is available.
-- The virtual disk and virtual hardware are detected.
+- The physical network adapter is detected and obtains connectivity when DHCP is available.
+- The machine's storage and relevant hardware are detected.
 - Shutdown and reboot complete cleanly.
 
-Capture the VM configuration and command output when reporting a failure. Do not mark the milestone complete until the ISO has been boot-tested, not merely built.
+Capture the machine configuration, boot screen and command output when reporting a failure. Do not mark the milestone complete until the ISO has been boot-tested, not merely built.
