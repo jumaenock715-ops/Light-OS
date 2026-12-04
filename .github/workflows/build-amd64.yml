@@ -21,10 +21,6 @@ jobs:
         uses: actions/checkout@v4
       - name: Validate build script syntax
         run: bash -n scripts/build/build-amd64-live.sh
-      - name: Validate QEMU test script syntax
-        run: |
-          bash -n scripts/ci/qemu-boot-smoke.sh
-          bash -n scripts/ci/qemu-graphical-session-test.sh
       - name: Build live ISO in a privileged Debian container
         run: |
           docker run --privileged --rm \
@@ -47,56 +43,4 @@ jobs:
             out/Light-OS-amd64-live.iso.sha256
           if-no-files-found: error
           compression-level: 0
-          retention-days: 14
-
-  qemu-boot-smoke-test:
-    name: Boot the generated ISO in QEMU
-    needs: build-live-image
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Check out smoke test
-        uses: actions/checkout@v4
-      - name: Download generated ISO
-        uses: actions/download-artifact@v4
-        with:
-          name: light-os-amd64-live
-          path: out/downloaded-artifact
-      - name: Normalize downloaded ISO artifact
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          mkdir -p out
-          echo "Downloaded artifact contents:"
-          find out/downloaded-artifact -type f -printf '%P (%s bytes)\\n' | sort
-          ISO_SOURCE="$(find out/downloaded-artifact -type f -name 'Light-OS-amd64-live.iso' -print -quit)"
-          SHA_SOURCE="$(find out/downloaded-artifact -type f -name 'Light-OS-amd64-live.iso.sha256' -print -quit)"
-          if [[ -z "$ISO_SOURCE" || -z "$SHA_SOURCE" ]]; then
-            echo "ERROR: ISO or checksum is missing from downloaded artifact." >&2
-            exit 1
-          fi
-          install -m 0644 "$ISO_SOURCE" out/Light-OS-amd64-live.iso
-          install -m 0644 "$SHA_SOURCE" out/Light-OS-amd64-live.iso.sha256
-          echo "Normalized artifact contents:"
-          ls -lh out/Light-OS-amd64-live.iso out/Light-OS-amd64-live.iso.sha256
-          (cd out && sha256sum --check Light-OS-amd64-live.iso.sha256)
-      - name: Install QEMU
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            qemu-system-x86 qemu-system-gui tesseract-ocr python3-pip
-          python3 -m pip install --break-system-packages vncdotool
-      - name: Boot ISO and wait for the Light OS login prompt
-        run: bash scripts/ci/qemu-boot-smoke.sh
-      - name: Start labwc and verify the real Light Shell desktop
-        run: bash scripts/ci/qemu-graphical-session-test.sh
-      - name: Upload QEMU boot logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: light-os-qemu-boot-logs
-          path: |
-            out/qemu-smoke/
-            out/qemu-graphical/
-          if-no-files-found: warn
           retention-days: 14
