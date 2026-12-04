@@ -24,7 +24,7 @@ The project targets ARM64 phones and tablets as a long-term goal, while developi
 
 The target desktop has a continuous bottom taskbar with centered controls, a translucent launcher with Recents, Search and Apps, and a separate right-side Quick Settings and notification panel. Linux terminal and native applications remain available.
 
-The first Light Shell prototype provides a Wayland panel, installed-application search and launching, a clock, a terminal shortcut, Wi-Fi control through NetworkManager and volume control through PipeWire. Window tracking, Recents, notifications, full Settings and mobile interaction remain future work.
+The first Light Shell milestone provides a Wayland panel, a centered launcher with persistent Recents, Search and Apps, a live taskbar window list with focus switching, four labwc workspaces, a clock, a terminal shortcut, Wi-Fi control through NetworkManager and volume control through PipeWire. Notifications, full Settings and mobile interaction remain future work.
 
 ### Ethereal User — Android
 
@@ -50,7 +50,8 @@ The GTK/labwc combination is the first desktop implementation choice. It does no
 | Project and architecture foundation | Implemented |
 | Debian AMD64 base image configuration | Implemented; physical-machine boot test pending |
 | Wayland compositor and Light Shell prototype | Implemented in source; runtime validation pending |
-| Full desktop settings, notifications and window tracking | Not implemented |
+| Window focus switching and four workspaces | Implemented in source; runtime validation pending |
+| Full desktop settings and notifications | Not implemented |
 | Android runtime and Ethereal session | Not implemented |
 | Linux–Android integration | Not implemented |
 | Installer, recovery and device qualification | Not implemented |
