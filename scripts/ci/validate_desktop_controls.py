@@ -19,14 +19,15 @@ if missing:
 for fragment in (
     '["wlrctl", "toplevel", "list"]',
     '["wlrctl", "toplevel", "focus"',
-    '["wlrctl", "keyboard", "type"',
+    '["wtype", "-M", "logo", "-k"',
 ):
     if fragment not in source:
         raise SystemExit(f"Missing expected wlroots command: {fragment}")
 
 package_list = (ROOT / "build/live-build/amd64/config/package-lists/light-os.list.chroot").read_text(encoding="utf-8")
-if not any(line.strip() == "wlrctl" for line in package_list.splitlines()):
-    raise SystemExit("wlrctl is not included in the live image package list")
+for package in ("wlrctl", "wtype"):
+    if not any(line.strip() == package for line in package_list.splitlines()):
+        raise SystemExit(f"{package} is not included in the live image package list")
 
 config = ET.parse(ROOT / "desktop/labwc/rc.xml").getroot()
 desktops = config.find("desktops")
