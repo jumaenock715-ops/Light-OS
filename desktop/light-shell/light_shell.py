@@ -50,6 +50,8 @@ class LightShell(Gtk.Application):
         super().__init__(application_id="org.lightos.LightShell", flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.panel = self.launcher = self.quick = self.app_list = self.search = None
         self.launch_status = self.wifi_button = self.clock_label = None
+        self.window_box = self.workspace_box = None
+        self.window_signature: tuple[tuple[str, str], ...] = ()
         self.apps: list[Gio.AppInfo] = []
         self.recent_ids: list[str] = []
         self.view_mode = "apps"
@@ -71,6 +73,8 @@ class LightShell(Gtk.Application):
         self._update_clock()
         GLib.timeout_add_seconds(15, self._update_clock)
         self._refresh_wifi()
+        self._refresh_windows()
+        GLib.timeout_add_seconds(2, self._refresh_windows)
         # CI uses the same production widgets and app discovery, but opens the
         # launcher automatically so its contents can be verified in a screenshot.
         if os.environ.get("LIGHT_OS_TEST_MODE") == "1":
@@ -129,10 +133,22 @@ class LightShell(Gtk.Application):
         launcher_button.set_tooltip_text("Open application launcher")
         launcher_button.connect("clicked", lambda *_: self._toggle_popover(self.launcher))
         surface.append(launcher_button)
+        self.window_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        self.window_box.set_hexpand(False)
+        surface.append(self.window_box)
         terminal_button = Gtk.Button(label="Terminal")
         terminal_button.add_css_class("panel-button")
         terminal_button.connect("clicked", self._launch_terminal)
         surface.append(terminal_button)
+        self.workspace_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+        self.workspace_box.add_css_class("workspace-controls")
+        for number in range(1, 5):
+            workspace_button = Gtk.Button(label=str(number))
+            workspace_button.add_css_class("panel-button")
+            workspace_button.set_tooltip_text(f"Switch to workspace {number}")
+            workspace_button.connect("clicked", self._switch_workspace, number)
+            self.workspace_box.append(workspace_button)
+        surface.append(self.workspace_box)
         right_spacer = Gtk.Box()
         right_spacer.set_hexpand(True)
         surface.append(right_spacer)
@@ -319,6 +335,67 @@ class LightShell(Gtk.Application):
             self.launch_status.set_text(message)
         if self.launcher is not None:
             self.launcher.popup()
+
+    def _switch_workspace(self, _button: Gtk.Button, number: int) -> None:
+        if not command_exists("wlrctl"):
+            self._show_status("Workspace switching unavailable: wlrctl is not installed.")
+            return
+        ok, error = run_command(["wlrctl", "keyboard", "type", str(number), "SUPER"])
+        if not ok:
+            self._show_status(f"Could not switch to workspace {number}: {error}")
+
+    def _refresh_windows(self) -> bool:
+        if self.window_box is None:
+            return True
+        if not command_exists("wlrctl"):
+            self._set_window_buttons([])
+            return True
+        ok, output = run_command(["wlrctl", "toplevel", "list"])
+        if not ok:
+            # Keep the last valid list during transient compositor/protocol errors.
+            return True
+        windows: list[tuple[str, str]] = []
+        for line in output.splitlines():
+            app_id, separator, title = line.partition(": ")
+            if not separator:
+                continue
+            app_id = app_id.strip()
+            title = title.strip()
+            if title:
+                windows.append((app_id, title))
+        signature = tuple(windows)
+        if signature != self.window_signature:
+            self.window_signature = signature
+            self._set_window_buttons(windows)
+        return True
+
+    def _set_window_buttons(self, windows: list[tuple[str, str]]) -> None:
+        if self.window_box is None:
+            return
+        child = self.window_box.get_first_child()
+        while child is not None:
+            following = child.get_next_sibling()
+            self.window_box.remove(child)
+            child = following
+        self.window_signature = tuple(windows)
+        for app_id, title in windows[:5]:
+            label = title if len(title) <= 18 else title[:17] + "…"
+            button = Gtk.Button(label=label)
+            button.add_css_class("panel-button")
+            button.set_tooltip_text(title)
+            button.connect("clicked", self._focus_window, app_id, title)
+            self.window_box.append(button)
+
+    def _focus_window(self, _button: Gtk.Button, app_id: str, title: str) -> None:
+        if not command_exists("wlrctl"):
+            self._show_status("Window switching unavailable: wlrctl is not installed.")
+            return
+        match = [f"title:{title}"]
+        if app_id:
+            match.insert(0, f"app_id:{app_id}")
+        ok, error = run_command(["wlrctl", "toplevel", "focus", *match])
+        if not ok:
+            self._show_status(f"Could not focus {title}: {error}")
 
     def _build_quick_settings(self) -> None:
         quick_button = self.panel.get_child().get_last_child()
