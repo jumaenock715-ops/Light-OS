@@ -73,6 +73,7 @@ if client is None:
     raise SystemExit(1)
 
 try:
+    menu_entered = False
     for index in range(36):
         shot = directory / f"vga-{index:02d}.png"
         textfile = directory / f"vga-{index:02d}.txt"
@@ -84,11 +85,13 @@ try:
         # first VGA frame is normally the SeaBIOS screen, so sending ENTER
         # on frame zero races the bootloader and is silently lost.
         normalized = result.stdout.casefold()
-        if ("press enter to boot" in normalized or
-                ("live system" in normalized and "utilities" in normalized)):
+        if (not menu_entered and
+                ("press enter to boot" in normalized or
+                 ("live system" in normalized and "utilities" in normalized))):
             client.keyPress("enter")
+            menu_entered = True
             (directory / "boot-menu-entered.txt").write_text(
-                f"Sent ENTER after detecting Debian live menu in VGA frame {index}.\\n",
+                f"Sent ENTER once after detecting Debian live menu in VGA frame {index}.\n",
                 encoding="utf-8")
             time.sleep(3)
             retry = directory / f"vga-after-enter-{index:02d}.png"
