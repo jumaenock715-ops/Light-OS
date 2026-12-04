@@ -73,13 +73,16 @@ if client is None:
     raise SystemExit(1)
 
 try:
-    for index in range(36):
+    index = 0
+    capture_deadline = time.monotonic() + 700
+    while time.monotonic() < capture_deadline:
         shot = directory / f"vga-{index:02d}.png"
         textfile = directory / f"vga-{index:02d}.txt"
         client.captureScreen(str(shot))
         result = run(["tesseract", str(shot), "stdout"], capture_output=True,
                      text=True, check=False)
         textfile.write_text(result.stdout, encoding="utf-8")
+        index += 1
         normalized = result.stdout.casefold()
         if "light-os login:" in normalized or "login:" in normalized:
             (directory / "login-detected").write_text(result.stdout, encoding="utf-8")
