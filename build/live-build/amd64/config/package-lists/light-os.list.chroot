@@ -33,6 +33,7 @@ firmware-misc-nonfree
 
 # Wayland compositor and compatibility layer
 labwc
+wlrctl
 xwayland
 foot
 swaybg
