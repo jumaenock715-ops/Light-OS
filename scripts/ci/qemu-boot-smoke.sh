@@ -80,14 +80,28 @@ try:
         result = run(["tesseract", str(shot), "stdout"], capture_output=True,
                      text=True, check=False)
         textfile.write_text(result.stdout, encoding="utf-8")
-        # Debian live ISOs may stop at the Syslinux menu when booted with
-        # an attached console. Select the default "Live system" entry once.
-        if index == 0:
+        # Wait until the Debian live boot menu is actually visible. The
+        # first VGA frame is normally the SeaBIOS screen, so sending ENTER
+        # on frame zero races the bootloader and is silently lost.
+        normalized = result.stdout.casefold()
+        if ("press enter to boot" in normalized or
+                ("live system" in normalized and "utilities" in normalized)):
             client.keyPress("enter")
             (directory / "boot-menu-entered.txt").write_text(
-                "Sent ENTER to the default live-system boot menu entry.\\n",
+                f"Sent ENTER after detecting Debian live menu in VGA frame {index}.\\n",
                 encoding="utf-8")
-        normalized = result.stdout.casefold()
+            time.sleep(3)
+            retry = directory / f"vga-after-enter-{index:02d}.png"
+            client.captureScreen(str(retry))
+            retry_text = run(["tesseract", str(retry), "stdout"],
+                             capture_output=True, text=True, check=False).stdout
+            (directory / f"vga-after-enter-{index:02d}.txt").write_text(
+                retry_text, encoding="utf-8")
+            if "press enter to boot" not in retry_text.casefold():
+                textfile.write_text(result.stdout + "\\n[ENTER sent after menu appeared]\\n" +
+                                    retry_text, encoding="utf-8")
+        normalized = (textfile.read_text(encoding="utf-8") +
+                      result.stdout).casefold()
         if "light-os login:" in normalized or "login:" in normalized:
             (directory / "login-detected").write_text(result.stdout, encoding="utf-8")
             break
