@@ -48,7 +48,7 @@ The GTK/labwc combination is the first desktop implementation choice. It does no
 | Area | Status |
 |---|---|
 | Project and architecture foundation | Implemented |
-| Debian AMD64 base image configuration | Implemented; ISO boot test pending |
+| Debian AMD64 base image configuration | Implemented; physical-machine boot test pending |
 | Wayland compositor and Light Shell prototype | Implemented in source; runtime validation pending |
 | Full desktop settings, notifications and window tracking | Not implemented |
 | Android runtime and Ethereal session | Not implemented |
