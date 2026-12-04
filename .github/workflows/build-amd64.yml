@@ -1,6 +1,13 @@
 name: Build AMD64 Linux foundation
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "build/live-build/**"
+      - "scripts/build/**"
+      - "scripts/ci/**"
+      - "desktop/**"
+      - ".github/workflows/build-amd64.yml"
   push:
     branches: [main]
     paths:
