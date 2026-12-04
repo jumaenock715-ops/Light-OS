@@ -34,7 +34,7 @@ qemu-system-x86_64 \
     -smp 2 \
     -vga std \
     -cdrom "$ISO" \
-    -boot order=d,menu=on \
+    -boot order=d,menu=off \
     -display none \
     -vnc 127.0.0.1:1 \
     -serial "file:$SERIAL_LOG" \
@@ -84,13 +84,15 @@ try:
         if "light-os login:" in normalized or "login:" in normalized:
             (directory / "login-detected").write_text(result.stdout, encoding="utf-8")
             break
-        # The live ISO can stop at the bootloader menu in headless QEMU.
-        # Advance it once when OCR confirms the menu is waiting for Enter.
-        if "press enter to boot" in normalized and not (directory / "boot-enter-sent").exists():
+        # Some headless QEMU boots remain at the Debian live boot menu.
+        # Send Enter whenever OCR still sees the prompt; this is safe to retry
+        # and avoids a single missed VNC key event stalling the whole smoke test.
+        if "press enter to boot" in normalized:
             (directory / "boot-menu-before-enter.txt").write_text(result.stdout, encoding="utf-8")
+            with (directory / "boot-menu-keypresses.log").open("a", encoding="utf-8") as events:
+                events.write(f"frame {index}: sent Enter\\n")
             client.keyPress("enter")
-            (directory / "boot-enter-sent").write_text("Enter sent to boot menu.\\n", encoding="utf-8")
-            time.sleep(5)
+            time.sleep(3)
             continue
         time.sleep(20)
 finally:
