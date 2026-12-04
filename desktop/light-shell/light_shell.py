@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Light OS panel, application launcher and host Quick Settings."""
 from __future__ import annotations
+import json
 import os
 import shutil
 import subprocess
@@ -49,6 +50,10 @@ class LightShell(Gtk.Application):
         super().__init__(application_id="org.lightos.LightShell", flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.panel = self.launcher = self.quick = self.app_list = self.search = None
         self.launch_status = self.wifi_button = self.clock_label = None
+        self.apps: list[Gio.AppInfo] = []
+        self.recent_ids: list[str] = []
+        self.view_mode = "apps"
+        self.recent_path = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "light-os", "recent-apps.json")
 
     def do_activate(self) -> None:
         if self.panel is not None:
@@ -165,41 +170,102 @@ class LightShell(Gtk.Application):
         anchor = surface.get_first_child().get_next_sibling().get_next_sibling()
         self.launcher = self._make_popover(anchor, "launcher-popover", 440)
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        title = Gtk.Label(label="Applications")
+        title = Gtk.Label(label="Light OS")
         title.set_xalign(0)
         title.add_css_class("title-label")
         root.append(title)
+
+        tabs = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.tab_buttons = {}
+        previous = None
+        for mode, label in (("recents", "Recents"), ("search", "Search"), ("apps", "Apps")):
+            button = Gtk.ToggleButton.new_with_label(label)
+            button.add_css_class("panel-button")
+            if previous is not None:
+                button.set_group(previous)
+            previous = button
+            button.connect("toggled", self._select_launcher_view, mode)
+            tabs.append(button)
+            self.tab_buttons[mode] = button
+        root.append(tabs)
+
         self.search = Gtk.SearchEntry()
-        self.search.set_placeholder_text("Search applications")
-        self.search.connect("search-changed", self._filter_apps)
+        self.search.set_placeholder_text("Find an installed application")
+        self.search.connect("search-changed", self._render_apps)
         root.append(self.search)
+
         scroll = Gtk.ScrolledWindow()
         scroll.set_min_content_height(340)
         scroll.set_max_content_height(480)
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.app_list = Gtk.ListBox()
         self.app_list.set_selection_mode(Gtk.SelectionMode.NONE)
-        self.app_list.set_filter_func(self._app_filter)
         scroll.set_child(self.app_list)
         root.append(scroll)
-        self.launch_status = Gtk.Label(label="Choose an installed application.")
+        self.launch_status = Gtk.Label(label="Your recently opened applications appear in Recents.")
         self.launch_status.set_xalign(0)
         self.launch_status.add_css_class("status-label")
         root.append(self.launch_status)
         self.launcher.set_child(root)
+        self._load_recents()
         self._populate_apps()
+        self.tab_buttons["apps"].set_active(True)
+        self._select_launcher_view(self.tab_buttons["apps"], "apps")
+
+    def _load_recents(self) -> None:
+        try:
+            with open(self.recent_path, "r", encoding="utf-8") as source:
+                data = json.load(source)
+            if isinstance(data, list):
+                self.recent_ids = [item for item in data if isinstance(item, str)][:12]
+        except (OSError, json.JSONDecodeError):
+            self.recent_ids = []
+
+    def _save_recents(self) -> None:
+        try:
+            os.makedirs(os.path.dirname(self.recent_path), exist_ok=True)
+            temporary = self.recent_path + ".tmp"
+            with open(temporary, "w", encoding="utf-8") as target:
+                json.dump(self.recent_ids[:12], target)
+            os.replace(temporary, self.recent_path)
+        except OSError as exc:
+            print(f"Could not save Light OS recent applications: {exc}", file=sys.stderr)
+
+    def _select_launcher_view(self, button: Gtk.ToggleButton, mode: str) -> None:
+        if not button.get_active():
+            return
+        self.view_mode = mode
+        self.search.set_visible(mode == "search")
+        if mode != "search":
+            self.search.set_text("")
+        self._render_apps()
 
     def _populate_apps(self) -> None:
+        self.apps = sorted(
+            (app for app in Gio.AppInfo.get_all() if app.should_show()),
+            key=lambda app: app.get_display_name().casefold(),
+        )
+        self._render_apps()
+
+    def _render_apps(self, *_args) -> None:
+        if self.app_list is None:
+            return
         child = self.app_list.get_first_child()
         while child is not None:
             nxt = child.get_next_sibling()
             self.app_list.remove(child)
             child = nxt
-        apps = sorted(
-            (app for app in Gio.AppInfo.get_all() if app.should_show()),
-            key=lambda app: app.get_display_name().casefold(),
-        )
-        for app in apps:
+
+        by_id = {app.get_id(): app for app in self.apps if app.get_id()}
+        if self.view_mode == "recents":
+            selected = [by_id[app_id] for app_id in self.recent_ids if app_id in by_id]
+        else:
+            selected = self.apps
+        query = self.search.get_text().strip().casefold() if self.view_mode == "search" else ""
+        for app in selected:
+            name = app.get_display_name()
+            if query and query not in name.casefold():
+                continue
             row = Gtk.ListBoxRow()
             button = Gtk.Button()
             button.add_css_class("panel-button")
@@ -209,7 +275,7 @@ class LightShell(Gtk.Application):
                 image = Gtk.Image.new_from_gicon(icon)
                 image.set_pixel_size(24)
                 line.append(image)
-            label = Gtk.Label(label=app.get_display_name())
+            label = Gtk.Label(label=name)
             label.set_xalign(0)
             label.set_hexpand(True)
             line.append(label)
@@ -217,21 +283,26 @@ class LightShell(Gtk.Application):
             button.set_hexpand(True)
             button.connect("clicked", self._launch_app, app)
             row.set_child(button)
-            row.app_search_name = app.get_display_name().casefold()
             self.app_list.append(row)
-        self.app_list.invalidate_filter()
 
-    def _app_filter(self, row: Gtk.ListBoxRow) -> bool:
-        query = self.search.get_text().strip().casefold() if self.search else ""
-        return not query or query in getattr(row, "app_search_name", "")
-
-    def _filter_apps(self, *_args) -> None:
-        if self.app_list is not None:
-            self.app_list.invalidate_filter()
+        if self.view_mode == "recents" and not selected:
+            self.launch_status.set_text("No recent applications yet. Open an app from Apps to add it here.")
+        elif self.view_mode == "search" and query and not any(
+            query in app.get_display_name().casefold() for app in selected
+        ):
+            self.launch_status.set_text("No applications match that search.")
+        else:
+            self.launch_status.set_text("Select an application to open it.")
 
     def _launch_app(self, _button: Gtk.Button, app: Gio.AppInfo) -> None:
         try:
             app.launch([], None)
+            app_id = app.get_id()
+            if app_id:
+                self.recent_ids = [item for item in self.recent_ids if item != app_id]
+                self.recent_ids.insert(0, app_id)
+                self.recent_ids = self.recent_ids[:12]
+                self._save_recents()
             self.launch_status.set_text(f"Starting {app.get_display_name()}…")
             self.launcher.popdown()
         except GLib.Error as exc:
