@@ -80,6 +80,13 @@ try:
         result = run(["tesseract", str(shot), "stdout"], capture_output=True,
                      text=True, check=False)
         textfile.write_text(result.stdout, encoding="utf-8")
+        # Debian live ISOs may stop at the Syslinux menu when booted with
+        # an attached console. Select the default "Live system" entry once.
+        if index == 0:
+            client.keyPress("enter")
+            (directory / "boot-menu-entered.txt").write_text(
+                "Sent ENTER to the default live-system boot menu entry.\\n",
+                encoding="utf-8")
         normalized = result.stdout.casefold()
         if "light-os login:" in normalized or "login:" in normalized:
             (directory / "login-detected").write_text(result.stdout, encoding="utf-8")
