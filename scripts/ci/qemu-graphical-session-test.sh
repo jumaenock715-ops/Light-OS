@@ -87,54 +87,54 @@ def capture_text():
     return text
 
 try:
-    # live-config configures tty1 for automatic login. Do not type a
-    # username into an already-started autologin shell: doing so executes it
-    # as a command and can corrupt the session test. Retain a fallback for
-    # images where autologin is unavailable.
+    # tty autologin is disabled in the image. Authenticate explicitly and
+    # require a real shell prompt; a login banner is never treated as success.
+    def is_shell(text):
+        return bool(re.search(r"light@light-os:[^\\n]*[$#]", text.casefold()))
+
     login_deadline = time.monotonic() + 240
     screen_text = ""
-    authenticated = False
     while time.monotonic() < login_deadline:
         screen_text = capture_text()
-        normalized = screen_text.casefold()
-        if "automatic login" in normalized:
+        lowered = screen_text.casefold()
+        if is_shell(screen_text):
             authenticated = True
             break
-        if re.search(r"light@light-os|light-os:.*[$#]", normalized):
-            authenticated = True
-            break
-        if "login:" in normalized:
+        if "authentication failure" in lowered or "login incorrect" in lowered:
+            raise SystemExit(f"FAIL: live-user authentication rejected: {screen_text!r}")
+        if "login:" in lowered and "password:" not in lowered:
             type_text("light")
             client.keyPress("enter")
-            time.sleep(2)
-            screen_text = capture_text()
-            normalized = screen_text.casefold()
-            if "automatic login" in normalized or re.search(
-                r"light@light-os|light-os:.*[$#]", normalized
-            ):
-                authenticated = True
-                break
-            if "password:" in normalized:
-                # Debian live-config's default live-user password.
-                type_text("live")
-                client.keyPress("enter")
-                time.sleep(3)
+            password_deadline = time.monotonic() + 20
+            while time.monotonic() < password_deadline:
+                time.sleep(1)
                 screen_text = capture_text()
-                normalized = screen_text.casefold()
-                authenticated = "login incorrect" not in normalized and "authentication failure" not in normalized
-                break
-            # Some getty configurations finish login without displaying a
-            # conventional shell prompt; give the session a moment to settle.
-            time.sleep(3)
-            screen_text = capture_text()
-            normalized = screen_text.casefold()
-            authenticated = "authentication failure" not in normalized
+                lowered = screen_text.casefold()
+                if is_shell(screen_text):
+                    authenticated = True
+                    break
+                if "authentication failure" in lowered or "login incorrect" in lowered:
+                    raise SystemExit(f"FAIL: live username rejected: {screen_text!r}")
+                if "password:" in lowered:
+                    type_text("live")
+                    client.keyPress("enter")
+                    shell_deadline = time.monotonic() + 30
+                    while time.monotonic() < shell_deadline:
+                        time.sleep(1)
+                        screen_text = capture_text()
+                        lowered = screen_text.casefold()
+                        if is_shell(screen_text):
+                            authenticated = True
+                            break
+                        if "authentication failure" in lowered or "login incorrect" in lowered:
+                            raise SystemExit(f"FAIL: live password rejected: {screen_text!r}")
+                    break
             break
-        client.keyPress("enter")
-        time.sleep(3)
+        time.sleep(2)
+
     if not authenticated:
         raise SystemExit(
-            "FAIL: tty1 did not complete live-user automatic/manual login. "
+            "FAIL: no authenticated light-user shell prompt appeared. "
             f"Last screen: {screen_text!r}"
         )
 
