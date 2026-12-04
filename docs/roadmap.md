@@ -14,7 +14,7 @@ A milestone is complete only when its acceptance tests pass and evidence is reco
 
 ### L0.2: Bootable Linux base
 - [x] Produce the first AMD64 live ISO through GitHub Actions.
-- [ ] Boot in VMware and verify the x86-64 target.
+- [ ] Boot the ISO on a physical AMD64 machine and verify the x86-64 target.
 - [ ] Verify user creation, storage, network, logs and service supervision.
 
 ## L1 — Native Linux environment
@@ -29,12 +29,15 @@ A milestone is complete only when its acceptance tests pass and evidence is reco
 
 ### L1.2: Desktop shell
 - [x] Implement first continuous bottom panel as a Wayland layer surface.
-- [x] Implement centered application launcher and installed-app search.
+- [x] Implement centered application launcher with Recents, Search and Apps views.
+- [x] Persist recently launched applications across sessions.
 - [x] Launch native apps through desktop entries.
 - [x] Add host clock, terminal shortcut, NetworkManager Wi-Fi toggle and PipeWire volume controls.
-- [ ] Add task/window tracking and Recents.
+- [x] Implement task/window listing and focus switching through the wlroots foreign-toplevel protocol.
+- [x] Configure four workspaces, panel switching controls and keyboard shortcuts.
+- [ ] Validate window focus and workspace switching in a real labwc session.
 - [ ] Add full Quick Settings and a notification daemon/panel.
-- [ ] Add working power menu and window/workspace controls.
+- [ ] Add a working power menu.
 - [ ] Refine translucent launcher, animation and responsive layout.
 
 ### L1.3: Real system settings
