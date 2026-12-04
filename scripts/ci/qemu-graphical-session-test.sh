@@ -90,7 +90,7 @@ try:
     # tty autologin is disabled in the image. Authenticate explicitly and
     # require a real shell prompt; a login banner is never treated as success.
     def is_shell(text):
-        return bool(re.search(r"light@light-os:[^\\n]*[$#]", text.casefold()))
+        return bool(re.search(r"light@light-os:.*[$#]", text.casefold()))
 
     login_deadline = time.monotonic() + 240
     screen_text = ""
