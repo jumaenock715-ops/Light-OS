@@ -28,7 +28,6 @@ install -D -m 0644 "${ROOT_DIR}/desktop/light-shell/light_shell.py" "${INCLUDES}
 install -D -m 0755 "${ROOT_DIR}/desktop/labwc/autostart" "${INCLUDES}/etc/xdg/labwc/autostart"
 install -D -m 0644 "${ROOT_DIR}/desktop/labwc/rc.xml" "${INCLUDES}/etc/xdg/labwc/rc.xml"
 install -D -m 0755 "${ROOT_DIR}/desktop/session/light-session" "${INCLUDES}/usr/bin/light-session"
-install -D -m 0755 "${ROOT_DIR}/desktop/session/light-session-test" "${INCLUDES}/usr/bin/light-session-test"
 install -D -m 0755 "${ROOT_DIR}/desktop/session/light-shell" "${INCLUDES}/usr/bin/light-shell"
 install -D -m 0644 "${ROOT_DIR}/desktop/session/light-os.desktop" "${INCLUDES}/usr/share/wayland-sessions/light-os.desktop"
 cd -- "${WORK_DIR}"
@@ -41,7 +40,7 @@ lb config \
     --archive-areas "main contrib non-free-firmware" \
     --debian-installer false \
     --apt-recommends false \
-    --bootappend-live "boot=live components username=light hostname=light-os nottyautologin locales=en_US.UTF-8 keyboard-layouts=us console=tty0 console=ttyS0,115200n8" \
+    --bootappend-live "boot=live components username=light hostname=light-os locales=en_US.UTF-8 keyboard-layouts=us console=tty0 console=ttyS0,115200n8" \
     --iso-application "Light OS" \
     --iso-publisher "Light OS Project" \
     --iso-volume "LIGHT_OS_01"
