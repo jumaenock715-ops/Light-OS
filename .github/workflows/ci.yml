@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compile-check Python source
         run: python3 -m py_compile desktop/light-shell/light_shell.py
+      - name: Validate window and workspace integration wiring
+        run: python3 scripts/ci/validate_desktop_controls.py
       - name: Syntax-check session scripts
         run: sh -n desktop/session/light-session desktop/session/light-shell desktop/labwc/autostart
       - name: Check session script variable expansion
