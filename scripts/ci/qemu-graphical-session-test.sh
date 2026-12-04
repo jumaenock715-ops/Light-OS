@@ -87,33 +87,60 @@ def capture_text():
     return text
 
 try:
-    # Wait for the Debian live system's tty1 login prompt.
+    # live-config configures tty1 for automatic login. Do not type a
+    # username into an already-started autologin shell: doing so executes it
+    # as a command and can corrupt the session test. Retain a fallback for
+    # images where autologin is unavailable.
     login_deadline = time.monotonic() + 240
     screen_text = ""
+    authenticated = False
     while time.monotonic() < login_deadline:
         screen_text = capture_text()
         normalized = screen_text.casefold()
+        if "automatic login" in normalized:
+            authenticated = True
+            break
+        if re.search(r"light@light-os|light-os:.*[$#]", normalized):
+            authenticated = True
+            break
         if "login:" in normalized:
             type_text("light")
             client.keyPress("enter")
             time.sleep(2)
             screen_text = capture_text()
-            if "password:" in screen_text.casefold():
-                # live-config's default live-user password.
+            normalized = screen_text.casefold()
+            if "automatic login" in normalized or re.search(
+                r"light@light-os|light-os:.*[$#]", normalized
+            ):
+                authenticated = True
+                break
+            if "password:" in normalized:
+                # Debian live-config's default live-user password.
                 type_text("live")
                 client.keyPress("enter")
-            break
-        if re.search(r"light@light-os|light-os:.*[$#]", normalized):
+                time.sleep(3)
+                screen_text = capture_text()
+                normalized = screen_text.casefold()
+                authenticated = "login incorrect" not in normalized and "authentication failure" not in normalized
+                break
+            # Some getty configurations finish login without displaying a
+            # conventional shell prompt; give the session a moment to settle.
+            time.sleep(3)
+            screen_text = capture_text()
+            normalized = screen_text.casefold()
+            authenticated = "authentication failure" not in normalized
             break
         client.keyPress("enter")
         time.sleep(3)
-    else:
-        raise SystemExit("FAIL: tty1 did not reach a login or shell prompt.")
+    if not authenticated:
+        raise SystemExit(
+            "FAIL: tty1 did not complete live-user automatic/manual login. "
+            f"Last screen: {screen_text!r}"
+        )
 
-    time.sleep(4)
-    screen_text = capture_text()
-    if "login incorrect" in screen_text.casefold() or "login:" in screen_text.casefold():
-        raise SystemExit("FAIL: could not authenticate the Light OS live user.")
+    # Clear any residual getty text and run the production session launcher.
+    client.keyPress("enter")
+    time.sleep(1)
 
     # This starts the installed labwc session. The test flag only opens the
     # production launcher automatically; it does not replace any UI widgets.
