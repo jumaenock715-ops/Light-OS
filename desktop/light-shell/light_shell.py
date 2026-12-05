@@ -21,6 +21,7 @@ window.light-panel { background: transparent; }
 .panel-surface { background: rgba(19,25,39,0.94); color: #f4f6fb; border: 1px solid rgba(255,255,255,0.13); border-radius: 18px; padding: 8px 14px; }
 .panel-button { color: #f4f6fb; background: transparent; border: 0; border-radius: 12px; padding: 8px 13px; min-height: 38px; }
 .panel-button:hover, .panel-button:checked { background: rgba(255,255,255,0.13); }
+.workspace-active { background: rgba(226,176,92,0.30); border: 1px solid rgba(226,176,92,0.75); color: #ffe0a6; font-weight: 700; }
 .launcher-popover, .quick-popover { background: rgba(19,25,39,0.97); color: #f4f6fb; border: 1px solid rgba(255,255,255,0.15); border-radius: 20px; padding: 18px; }
 .launcher-popover entry { color: #f4f6fb; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 10px; }
 .launcher-popover list, .quick-popover box { background: transparent; }
@@ -51,6 +52,7 @@ class LightShell(Gtk.Application):
         self.panel = self.launcher = self.quick = self.app_list = self.search = None
         self.launch_status = self.wifi_button = self.clock_label = None
         self.window_box = self.workspace_box = None
+        self.workspace_buttons: dict[int, Gtk.Button] = {}
         self.window_signature: tuple[tuple[str, str], ...] = ()
         self.apps: list[Gio.AppInfo] = []
         self.recent_ids: list[str] = []
@@ -75,6 +77,8 @@ class LightShell(Gtk.Application):
         self._refresh_wifi()
         self._refresh_windows()
         GLib.timeout_add_seconds(2, self._refresh_windows)
+        self._refresh_workspaces()
+        GLib.timeout_add_seconds(2, self._refresh_workspaces)
         # CI uses the same production widgets and app discovery, but opens the
         # launcher automatically so its contents can be verified in a screenshot.
         if os.environ.get("LIGHT_OS_TEST_MODE") == "1":
@@ -147,6 +151,7 @@ class LightShell(Gtk.Application):
             workspace_button.add_css_class("panel-button")
             workspace_button.set_tooltip_text(f"Switch to workspace {number}")
             workspace_button.connect("clicked", self._switch_workspace, number)
+            self.workspace_buttons[number] = workspace_button
             self.workspace_box.append(workspace_button)
         surface.append(self.workspace_box)
         right_spacer = Gtk.Box()
@@ -345,6 +350,31 @@ class LightShell(Gtk.Application):
         ok, error = run_command(["wtype", "-M", "logo", "-k", str(number), "-m", "logo"])
         if not ok:
             self._show_status(f"Could not switch to workspace {number}: {error}")
+
+    def _refresh_workspaces(self) -> bool:
+        """Read the compositor's authoritative active workspace via ext-workspace-v1."""
+        if not self.workspace_buttons:
+            return True
+        if not command_exists("light-workspaces"):
+            return True
+        ok, output = run_command(["light-workspaces"])
+        if not ok:
+            # Keep the last known state during a transient compositor error.
+            return True
+        try:
+            active = int(output.strip())
+        except ValueError:
+            return True
+        if active not in self.workspace_buttons:
+            return True
+        for number, button in self.workspace_buttons.items():
+            if number == active:
+                button.add_css_class("workspace-active")
+                button.set_tooltip_text(f"Workspace {number} · Current")
+            else:
+                button.remove_css_class("workspace-active")
+                button.set_tooltip_text(f"Switch to workspace {number}")
+        return True
 
     def _refresh_windows(self) -> bool:
         if self.window_box is None:
