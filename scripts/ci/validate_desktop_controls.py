@@ -41,4 +41,16 @@ for action in (("GoToDesktop", "1"), ("GoToDesktop", "2"), ("GoToDesktop", "3"),
                ("SendToDesktop", "1"), ("SendToDesktop", "2"), ("SendToDesktop", "3"), ("SendToDesktop", "4")):
     if action not in actions:
         raise SystemExit(f"Missing labwc workspace action: {action}")
+
+workspace_client = (ROOT / "desktop/light-shell/light-workspaces.c").read_text(encoding="utf-8")
+for fragment in ("ext_workspace_manager_v1_interface", "EXT_WORKSPACE_HANDLE_V1_STATE_ACTIVE", "strtol"):
+    if fragment not in workspace_client:
+        raise SystemExit(f"Workspace state client is missing required protocol logic: {fragment}")
+build_script = (ROOT / "scripts/build/build-amd64-live.sh").read_text(encoding="utf-8")
+for fragment in ("wayland-scanner client-header", "wayland-scanner private-code", "light-workspaces.c", "-lwayland-client"):
+    if fragment not in build_script:
+        raise SystemExit(f"Live image build does not compile workspace helper: {fragment}")
+if "light-workspaces" not in source or "_refresh_workspaces" not in methods:
+    raise SystemExit("Light Shell does not consume compositor workspace state")
+
 print("Light Shell window and workspace integration checks passed.")
