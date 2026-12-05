@@ -27,7 +27,7 @@ INCLUDES="${WORK_DIR}/config/includes.chroot"
 # Compile a tiny Wayland client against the same ext-workspace protocol labwc exposes.
 PROTOCOL_XML="/usr/share/wayland-protocols/staging/ext-workspace/ext-workspace-v1.xml"
 GENERATED_DIR="${WORK_DIR}/generated-workspace"
-mkdir -p -- "${GENERATED_DIR}"
+mkdir -p -- "${GENERATED_DIR}" "${INCLUDES}/usr/bin"
 if [[ ! -r "${PROTOCOL_XML}" ]]; then
     printf 'Missing ext-workspace protocol XML: %s\n' "${PROTOCOL_XML}" >&2
     exit 1
