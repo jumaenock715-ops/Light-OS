@@ -2,7 +2,7 @@
 
 ## First supported build target
 
-The first executable target is AMD64 in a virtual machine. This allows the boot chain, kernel, userspace and service configuration to be validated without depending on a specific phone vendor's bootloader or firmware.
+The first executable target is an AMD64 live image intended for physical-machine testing. Virtual boot testing is not part of the current validation plan. This allows the boot chain, kernel, userspace and service configuration to be validated on compatible x86-64 hardware without depending on a specific phone vendor's bootloader or firmware.
 
 ARM64 mobile support remains a separate device-enablement track. An AMD64 image is not expected to boot on an ARM64 phone.
 
@@ -22,7 +22,7 @@ The build uses Debian's Trixie archive areas `main`, `contrib` and `non-free-fir
 
 ## Why a live image first
 
-A live image gives us a repeatable way to validate the kernel and userspace before introducing disk partitioning, an installer, a custom desktop or Android. It also allows the same artifact to be booted in VMware and on compatible x86-64 hardware.
+A live image gives us a repeatable way to validate the kernel and userspace before introducing disk partitioning, an installer, a custom desktop or Android. It allows the same artifact to be written to USB and booted on compatible x86-64 hardware.
 
 The first image is a development environment. Persistent installation, secure user provisioning, disk encryption, update/rollback and recovery are not yet implemented.
 
