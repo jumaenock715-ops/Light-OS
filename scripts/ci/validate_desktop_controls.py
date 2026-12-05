@@ -63,7 +63,7 @@ for fragment in ("wayland-scanner client-header", "wayland-scanner private-code"
         raise SystemExit(f"Live image build does not compile workspace helper: {fragment}")
 if "light-workspaces" not in source or "_refresh_workspaces" not in methods:
     raise SystemExit("Light Shell does not consume compositor workspace state")
-for fragment in ("workspace-identities.json", "self.workspace_slots.get(workspace_id, 0)",
+for fragment in ("workspace-identities.json", "self.workspace_slots.get(identity_key, 0)",
                  "self.workspace_slots[identity_key] = slot", "json.loads(output)",
                  "lightos-workspace-1", "configured:{name}",
                  "protocol:{workspace_id}", "Unknown, ID-less compositor workspaces"):
