@@ -10,12 +10,13 @@ Light Shell is the host-side panel and launcher for the Normal User session.
 - Applications launch through registered desktop entries using GIO.
 - Live taskbar window list uses the wlroots foreign-toplevel protocol through `wlrctl`; selecting a window asks labwc to focus it.
 - Four labwc workspaces can be selected from the panel using `wtype` virtual-keyboard events or with Super+1–4. Super+Shift+1–4 sends the active window to a workspace without switching to it.
+- The panel's active-workspace marker is read from labwc's `ext-workspace-v1` Wayland protocol by the `light-workspaces` helper; it is not inferred from the last button clicked. The helper is compiled during the ISO build against Debian's `wayland-protocols` and `libwayland-client`.
 - Terminal button starts foot; clock displays host local time.
 - Quick Settings reads and toggles Wi-Fi through NetworkManager (nmcli).
 - Volume buttons adjust the default PipeWire sink through wpctl.
 - labwc starts a neutral swaybg background and the shell at session startup.
 
-Window tracking requires the packaged `wlrctl` utility and a compositor exposing the foreign-toplevel protocol. Panel workspace buttons use packaged `wtype` to emit Super+number key events through the Wayland virtual-keyboard protocol; the labwc keyboard bindings remain the fallback. The taskbar currently shows up to five window titles and focuses by app ID plus title; it does not yet expose per-window workspace membership or live workspace highlighting.
+Window tracking requires the packaged `wlrctl` utility and a compositor exposing the foreign-toplevel protocol. Panel workspace buttons use packaged `wtype` to emit Super+number key events through the Wayland virtual-keyboard protocol; the labwc keyboard bindings remain the fallback. The active marker polls the compositor's `ext-workspace-v1` state every two seconds and therefore also follows keyboard-driven workspace changes. The taskbar currently shows up to five window titles and focuses by app ID plus title; it does not yet expose per-window workspace membership or live workspace highlighting.
 
 Controls report unavailable when their host command or service is missing. No fake battery, brightness, Bluetooth, or notification controls are exposed yet.
 
@@ -40,7 +41,7 @@ To run only the shell inside an existing compatible Wayland session:
 ## Current limitations
 
 - The window list is limited to five visible entries and identifies windows by app ID/title, not a compositor-global unique handle.
-- Workspace membership and active-workspace indication are not yet exposed in the panel.
+- The current panel tracks the active workspace but does not yet show each window's workspace membership.
 - No notification daemon/panel integration or Settings application.
 - Wi-Fi changes depend on NetworkManager policy and user authorization.
 - No Android session controls until the Ethereal runtime exists.
