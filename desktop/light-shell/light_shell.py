@@ -22,6 +22,7 @@ window.light-panel { background: transparent; }
 .panel-button { color: #f4f6fb; background: transparent; border: 0; border-radius: 12px; padding: 8px 13px; min-height: 38px; }
 .panel-button:hover, .panel-button:checked { background: rgba(255,255,255,0.13); }
 .workspace-active { background: rgba(226,176,92,0.30); border: 1px solid rgba(226,176,92,0.75); color: #ffe0a6; font-weight: 700; }
+.window-active { background: rgba(226,176,92,0.24); border: 1px solid rgba(226,176,92,0.65); color: #ffe0a6; }
 .launcher-popover, .quick-popover { background: rgba(19,25,39,0.97); color: #f4f6fb; border: 1px solid rgba(255,255,255,0.15); border-radius: 20px; padding: 18px; }
 .launcher-popover entry { color: #f4f6fb; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 10px; }
 .launcher-popover list, .quick-popover box { background: transparent; }
@@ -38,9 +39,9 @@ def command_exists(name: str) -> bool:
     return shutil.which(name) is not None
 
 
-def run_command(argv: list[str]) -> tuple[bool, str]:
+def run_command(argv: list[str], timeout: float = 4) -> tuple[bool, str]:
     try:
-        result = subprocess.run(argv, check=True, text=True, capture_output=True, timeout=4)
+        result = subprocess.run(argv, check=True, text=True, capture_output=True, timeout=timeout)
         return True, result.stdout.strip()
     except (OSError, subprocess.SubprocessError) as exc:
         return False, str(getattr(exc, "stderr", None) or exc).strip()
@@ -53,7 +54,7 @@ class LightShell(Gtk.Application):
         self.launch_status = self.wifi_button = self.clock_label = None
         self.window_box = self.workspace_box = None
         self.workspace_buttons: dict[int, Gtk.Button] = {}
-        self.window_signature: tuple[tuple[str, str], ...] = ()
+        self.window_signature: tuple[tuple[str, str, bool], ...] = ()
         self.apps: list[Gio.AppInfo] = []
         self.recent_ids: list[str] = []
         self.view_mode = "apps"
@@ -387,22 +388,30 @@ class LightShell(Gtk.Application):
         if not ok:
             # Keep the last valid list during transient compositor/protocol errors.
             return True
-        windows: list[tuple[str, str]] = []
+        windows: list[tuple[str, str, bool]] = []
         for line in output.splitlines():
             app_id, separator, title = line.partition(": ")
             if not separator:
                 continue
             app_id = app_id.strip()
             title = title.strip()
-            if title:
-                windows.append((app_id, title))
+            if not title:
+                continue
+            match = [f"title:{title}"]
+            if app_id:
+                match.insert(0, f"app_id:{app_id}")
+            active, _ = run_command(
+                ["wlrctl", "toplevel", "find", *match, "state:active"],
+                timeout=1,
+            )
+            windows.append((app_id, title, active))
         signature = tuple(windows)
         if signature != self.window_signature:
             self.window_signature = signature
             self._set_window_buttons(windows)
         return True
 
-    def _set_window_buttons(self, windows: list[tuple[str, str]]) -> None:
+    def _set_window_buttons(self, windows: list[tuple[str, str, bool]]) -> None:
         if self.window_box is None:
             return
         child = self.window_box.get_first_child()
@@ -411,11 +420,13 @@ class LightShell(Gtk.Application):
             self.window_box.remove(child)
             child = following
         self.window_signature = tuple(windows)
-        for app_id, title in windows[:5]:
+        for app_id, title, active in windows[:5]:
             label = title if len(title) <= 18 else title[:17] + "…"
             button = Gtk.Button(label=label)
             button.add_css_class("panel-button")
-            button.set_tooltip_text(title)
+            if active:
+                button.add_css_class("window-active")
+            button.set_tooltip_text(f"{title} · Active" if active else title)
             button.connect("clicked", self._focus_window, app_id, title)
             self.window_box.append(button)
 
