@@ -60,7 +60,7 @@ Implemented in source:
 - Volume adjustment through PipeWire's wpctl.
 - Neutral Wayland background through swaybg.
 - Taskbar window listing and focus requests through `wlrctl` (up to five entries).
-- Four workspace shortcuts and active-workspace indication through `wtype` and an `ext-workspace-v1` client.
+- Four workspace shortcuts and active-workspace indication through `wtype` and an `ext-workspace-v1` client. When the compositor publishes stable workspace IDs, Light Shell persists ID-to-panel-slot mappings so display-name changes do not change the workspace's panel identity; compositors that omit IDs use a session-only numeric-name fallback.
 - Persistent Recents list of up to twelve application IDs.
 
 Not yet implemented:
