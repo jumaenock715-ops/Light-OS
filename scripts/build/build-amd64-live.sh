@@ -24,6 +24,22 @@ rm -rf -- "${WORK_DIR}"
 mkdir -p -- "${WORK_DIR}" "${OUTPUT_DIR}"
 rsync -a -- "${CONFIG_DIR}/" "${WORK_DIR}/config/"
 INCLUDES="${WORK_DIR}/config/includes.chroot"
+# Compile a tiny Wayland client against the same ext-workspace protocol labwc exposes.
+PROTOCOL_XML="/usr/share/wayland-protocols/staging/ext-workspace/ext-workspace-v1.xml"
+GENERATED_DIR="${WORK_DIR}/generated-workspace"
+mkdir -p -- "${GENERATED_DIR}"
+if [[ ! -r "${PROTOCOL_XML}" ]]; then
+    printf 'Missing ext-workspace protocol XML: %s\\n' "${PROTOCOL_XML}" >&2
+    exit 1
+fi
+wayland-scanner client-header "${PROTOCOL_XML}" "${GENERATED_DIR}/ext-workspace-v1-client-protocol.h"
+wayland-scanner private-code "${PROTOCOL_XML}" "${GENERATED_DIR}/ext-workspace-v1-protocol.c"
+install -D -m 0755 "${ROOT_DIR}/desktop/light-shell/light-workspaces.c" "${GENERATED_DIR}/light-workspaces.c"
+cc -std=c11 -O2 -Wall -Wextra -Wno-unused-parameter \
+    -I"${GENERATED_DIR}" \
+    "${GENERATED_DIR}/light-workspaces.c" \
+    "${GENERATED_DIR}/ext-workspace-v1-protocol.c" \
+    -lwayland-client -o "${INCLUDES}/usr/bin/light-workspaces"
 install -D -m 0644 "${ROOT_DIR}/desktop/light-shell/light_shell.py" "${INCLUDES}/usr/lib/light-os/light_shell.py"
 install -D -m 0755 "${ROOT_DIR}/desktop/labwc/autostart" "${INCLUDES}/etc/xdg/labwc/autostart"
 install -D -m 0644 "${ROOT_DIR}/desktop/labwc/rc.xml" "${INCLUDES}/etc/xdg/labwc/rc.xml"
