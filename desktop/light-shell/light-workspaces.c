@@ -297,19 +297,6 @@ int main(void) {
         }
     }
 
-    for (size_t i = 0; i < state.count; i++) {
-        /* A removed event has already destroyed and cleared this proxy. */
-        if (state.workspaces[i].handle != NULL) {
-            ext_workspace_handle_v1_destroy(state.workspaces[i].handle);
-            state.workspaces[i].handle = NULL;
-        }
-    }
-    ext_workspace_manager_v1_stop(state.manager);
-    wl_display_roundtrip(state.display);
-    ext_workspace_manager_v1_destroy(state.manager);
-    wl_registry_destroy(registry);
-    wl_display_disconnect(state.display);
-
     printf("{\"active\":%d,\"workspaces\":[", active);
     int first = 1;
     for (size_t i = 0; i < state.count; i++) {
@@ -332,5 +319,19 @@ int main(void) {
         printf(",\"active\":%s}", (entry->state & ACTIVE_STATE) ? "true" : "false");
     }
     puts("]}");
+
+    for (size_t i = 0; i < state.count; i++) {
+        /* A removed event has already destroyed and cleared this proxy. */
+        if (state.workspaces[i].handle != NULL) {
+            ext_workspace_handle_v1_destroy(state.workspaces[i].handle);
+            state.workspaces[i].handle = NULL;
+        }
+    }
+    ext_workspace_manager_v1_stop(state.manager);
+    wl_display_roundtrip(state.display);
+    ext_workspace_manager_v1_destroy(state.manager);
+    wl_registry_destroy(registry);
+    wl_display_disconnect(state.display);
+
     return 0;
 }
