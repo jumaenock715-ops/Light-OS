@@ -43,6 +43,8 @@ Current implementation direction:
 
 The compositor is separate from Light Shell. A shell crash must not require replacing the compositor or rebooting the host.
 
+The current shell source also includes a taskbar window list/focus action, four workspace shortcuts, a protocol-based active-workspace indicator, and persistent Recents. These are source-level implementations; live labwc behaviour remains unverified. Window-to-workspace membership and focused-window highlighting are not implemented.
+
 ## 3. Normal User session
 
 The first implementation is in desktop/light-shell/light_shell.py.
@@ -57,10 +59,13 @@ Implemented in source:
 - Wi-Fi state and toggle through NetworkManager (nmcli).
 - Volume adjustment through PipeWire's wpctl.
 - Neutral Wayland background through swaybg.
+- Taskbar window listing and focus requests through `wlrctl` (up to five entries).
+- Four workspace shortcuts and active-workspace indication through `wtype` and an `ext-workspace-v1` client.
+- Persistent Recents list of up to twelve application IDs.
 
 Not yet implemented:
 
-- Window/task tracking, Recents and workspace controls.
+- Stable window identity, focused-window indication and window-to-workspace membership.
 - Full Settings application.
 - Notification daemon and grouped actionable notifications.
 - Brightness, Bluetooth, battery and display controls.
