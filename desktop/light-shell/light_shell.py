@@ -34,6 +34,13 @@ window.light-panel { background: transparent; }
 .quick-tile { background: rgba(255,255,255,0.10); color: #f4f6fb; border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 12px; min-height: 64px; }
 """
 
+WORKSPACE_NAME_SLOTS = {
+    "lightos-workspace-1": 1,
+    "lightos-workspace-2": 2,
+    "lightos-workspace-3": 3,
+    "lightos-workspace-4": 4,
+}
+
 
 def command_exists(name: str) -> bool:
     return shutil.which(name) is not None
@@ -415,14 +422,25 @@ class LightShell(Gtk.Application):
             except (TypeError, ValueError):
                 name_slot = 0
             if workspace_id:
-                slot = self.workspace_slots.get(workspace_id, 0)
-                if not slot and name_slot in self.workspace_buttons:
-                    slot = name_slot
-                    self.workspace_slots[workspace_id] = slot
-                    identities_changed = True
+                identity_key = f"protocol:{workspace_id}"
+            elif name in WORKSPACE_NAME_SLOTS:
+                # Labwc 0.8.x does not publish ext-workspace IDs. These
+                # explicit names are owned by our rc.xml and remain stable.
+                identity_key = f"configured:{name}"
             else:
-                # Some compositors do not publish protocol IDs. This is a
-                # session-only compatibility path, not a stable identity.
+                identity_key = None
+
+            if identity_key:
+                slot = self.workspace_slots.get(identity_key, 0)
+                if not slot:
+                    configured_slot = WORKSPACE_NAME_SLOTS.get(name, name_slot)
+                    if configured_slot in self.workspace_buttons:
+                        slot = configured_slot
+                        self.workspace_slots[identity_key] = slot
+                        identities_changed = True
+            else:
+                # Unknown, ID-less compositor workspaces get only a
+                # session-local numeric-name fallback.
                 slot = name_slot
             if workspace.get("active") is True:
                 active = slot
