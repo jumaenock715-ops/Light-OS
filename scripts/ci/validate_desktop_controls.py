@@ -54,7 +54,7 @@ for action in (("GoToDesktop", "1"), ("GoToDesktop", "2"), ("GoToDesktop", "3"),
         raise SystemExit(f"Missing labwc workspace action: {action}")
 
 workspace_client = (ROOT / "desktop/light-shell/light-workspaces.c").read_text(encoding="utf-8")
-for fragment in ("ext_workspace_manager_v1_interface", "ACTIVE_STATE", "workspace_id", "has_id", "print_json_string", "entry->has_id", "state.workspaces[i].state & ACTIVE_STATE"):
+for fragment in ("ext_workspace_manager_v1_interface", "ACTIVE_STATE", "workspace_id", "has_id", "print_json_string", "entry->has_id", "state.workspaces[i].state & ACTIVE_STATE", "lightos-workspace-"):
     if fragment not in workspace_client:
         raise SystemExit(f"Workspace state client is missing required protocol logic: {fragment}")
 build_script = (ROOT / "scripts/build/build-amd64-live.sh").read_text(encoding="utf-8")
@@ -65,10 +65,13 @@ if "light-workspaces" not in source or "_refresh_workspaces" not in methods:
     raise SystemExit("Light Shell does not consume compositor workspace state")
 for fragment in ("workspace-identities.json", "self.workspace_slots.get(identity_key, 0)",
                  "self.workspace_slots[identity_key] = slot", "json.loads(output)",
-                 "lightos-workspace-1", "configured:{name}",
-                 "protocol:{workspace_id}", "Unknown, ID-less compositor workspaces"):
+                 "configured:{name}", "protocol:{workspace_id}",
+                 "Unknown, ID-less compositor workspaces"):
     if fragment not in source:
         raise SystemExit(f"Stable workspace identity handling is missing: {fragment}")
+for number in range(1, 5):
+    if f'"lightos-workspace-{number}": {number}' not in source:
+        raise SystemExit(f"Missing deterministic workspace identity for slot {number}")
 if "GLib.timeout_add_seconds(10, self._refresh_wifi)" not in source:
     raise SystemExit("Light Shell does not periodically refresh Wi-Fi state")
 
