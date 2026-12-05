@@ -27,7 +27,7 @@ jobs:
         run: |
           docker run --rm --volume "$GITHUB_WORKSPACE:/workspace" --workdir /workspace debian:trixie bash -euc '
             apt-get update
-            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gcc libwayland-dev libwayland-bin wayland-protocols
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gcc libc6-dev libwayland-dev libwayland-bin wayland-protocols
             mkdir -p /tmp/light-workspaces
             wayland-scanner client-header /usr/share/wayland-protocols/staging/ext-workspace/ext-workspace-v1.xml /tmp/light-workspaces/ext-workspace-v1-client-protocol.h
             wayland-scanner private-code /usr/share/wayland-protocols/staging/ext-workspace/ext-workspace-v1.xml /tmp/light-workspaces/ext-workspace-v1-protocol.c
