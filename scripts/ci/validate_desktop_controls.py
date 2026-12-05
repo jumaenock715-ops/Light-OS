@@ -36,6 +36,14 @@ config = ET.parse(ROOT / "desktop/labwc/rc.xml").getroot()
 desktops = config.find("desktops")
 if desktops is None or desktops.get("number") != "4":
     raise SystemExit("labwc must configure exactly four workspaces")
+configured_names = {
+    node.text
+    for node in desktops.findall("./names/name")
+    if node.text
+}
+expected_workspace_names = {f"lightos-workspace-{number}" for number in range(1, 5)}
+if configured_names != expected_workspace_names:
+    raise SystemExit("labwc must define the four deterministic Light OS workspace names")
 actions = {
     (node.get("name"), node.get("to"))
     for node in config.findall(".//action")
@@ -56,8 +64,9 @@ for fragment in ("wayland-scanner client-header", "wayland-scanner private-code"
 if "light-workspaces" not in source or "_refresh_workspaces" not in methods:
     raise SystemExit("Light Shell does not consume compositor workspace state")
 for fragment in ("workspace-identities.json", "self.workspace_slots.get(workspace_id, 0)",
-                 "self.workspace_slots[workspace_id] = slot", "json.loads(output)",
-                 "session-only compatibility path"):
+                 "self.workspace_slots[identity_key] = slot", "json.loads(output)",
+                 "lightos-workspace-1", "configured:{name}",
+                 "protocol:{workspace_id}", "Unknown, ID-less compositor workspaces"):
     if fragment not in source:
         raise SystemExit(f"Stable workspace identity handling is missing: {fragment}")
 if "GLib.timeout_add_seconds(10, self._refresh_wifi)" not in source:
