@@ -75,6 +75,7 @@ class LightShell(Gtk.Application):
         self._update_clock()
         GLib.timeout_add_seconds(15, self._update_clock)
         self._refresh_wifi()
+        GLib.timeout_add_seconds(10, self._refresh_wifi)
         self._refresh_windows()
         GLib.timeout_add_seconds(2, self._refresh_windows)
         self._refresh_workspaces()
