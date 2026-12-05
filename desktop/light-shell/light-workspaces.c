@@ -153,6 +153,15 @@ static const struct ext_workspace_manager_v1_listener manager_listener = {
 static void registry_global(void *data, struct wl_registry *registry,
         uint32_t name, const char *interface, uint32_t version) {
     struct client_state *state = data;
+    if (strcmp(interface, "wl_output") == 0) {
+        uint32_t output_version = version < 4 ? version : 4;
+        struct wl_output *output = wl_registry_bind(registry, name,
+            &wl_output_interface, output_version);
+        if (output) {
+            wl_output_add_listener(output, &output_listener, NULL);
+        }
+        return;
+    }
     if (strcmp(interface, ext_workspace_manager_v1_interface.name) != 0 ||
         state->manager != NULL) {
         return;
@@ -170,6 +179,38 @@ static void registry_remove(void *data, struct wl_registry *registry,
                             uint32_t name) {
     (void)data; (void)registry; (void)name;
 }
+
+static void output_geometry(void *data, struct wl_output *output,
+        int32_t x, int32_t y, int32_t physical_width, int32_t physical_height,
+        int32_t subpixel, const char *make, const char *model, int32_t transform) {
+    (void)data; (void)output; (void)x; (void)y; (void)physical_width;
+    (void)physical_height; (void)subpixel; (void)make; (void)model; (void)transform;
+}
+static void output_mode(void *data, struct wl_output *output, uint32_t flags,
+        int32_t width, int32_t height, int32_t refresh) {
+    (void)data; (void)output; (void)flags; (void)width; (void)height; (void)refresh;
+}
+static void output_done(void *data, struct wl_output *output) {
+    (void)data; (void)output;
+}
+static void output_scale(void *data, struct wl_output *output, int32_t factor) {
+    (void)data; (void)output; (void)factor;
+}
+static void output_name(void *data, struct wl_output *output, const char *name) {
+    (void)data; (void)output; (void)name;
+}
+static void output_description(void *data, struct wl_output *output,
+                               const char *description) {
+    (void)data; (void)output; (void)description;
+}
+static const struct wl_output_listener output_listener = {
+    .geometry = output_geometry,
+    .mode = output_mode,
+    .done = output_done,
+    .scale = output_scale,
+    .name = output_name,
+    .description = output_description,
+};
 
 static const struct wl_registry_listener registry_listener = {
     .global = registry_global,
