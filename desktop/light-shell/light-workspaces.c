@@ -13,6 +13,8 @@
 struct workspace_entry {
     struct ext_workspace_handle_v1 *handle;
     char name[64];
+    char id[256];
+    int has_id;
     uint32_t state;
 };
 
@@ -26,7 +28,35 @@ struct client_state {
 
 static void workspace_id(void *data, struct ext_workspace_handle_v1 *handle,
                          const char *id) {
-    (void)data; (void)handle; (void)id;
+    struct workspace_entry *entry = data;
+    (void)handle;
+    if (entry == NULL || id == NULL || id[0] == '\0') {
+        return;
+    }
+    snprintf(entry->id, sizeof(entry->id), "%s", id);
+    entry->has_id = 1;
+}
+
+static void print_json_string(const char *value) {
+    putchar('"');
+    for (const unsigned char *p = (const unsigned char *)value; *p; p++) {
+        switch (*p) {
+        case '"': fputs("\\\"", stdout); break;
+        case '\\': fputs("\\\\", stdout); break;
+        case '\b': fputs("\\b", stdout); break;
+        case '\f': fputs("\\f", stdout); break;
+        case '\n': fputs("\\n", stdout); break;
+        case '\r': fputs("\\r", stdout); break;
+        case '\t': fputs("\\t", stdout); break;
+        default:
+            if (*p < 0x20) {
+                printf("\\u%04x", *p);
+            } else {
+                putchar(*p);
+            }
+        }
+    }
+    putchar('"');
 }
 
 static void workspace_name(void *data, struct ext_workspace_handle_v1 *handle,
@@ -280,10 +310,27 @@ int main(void) {
     wl_registry_destroy(registry);
     wl_display_disconnect(state.display);
 
-    if (active == 0) {
-        puts("0");
-        return 2;
+    printf("{\"active\":%d,\"workspaces\":[", active);
+    int first = 1;
+    for (size_t i = 0; i < state.count; i++) {
+        const struct workspace_entry *entry = &state.workspaces[i];
+        if (entry->handle == NULL) {
+            continue;
+        }
+        if (!first) {
+            putchar(',');
+        }
+        first = 0;
+        fputs("{\"id\":", stdout);
+        if (entry->has_id) {
+            print_json_string(entry->id);
+        } else {
+            fputs("null", stdout);
+        }
+        fputs(",\"name\":", stdout);
+        print_json_string(entry->name);
+        printf(",\"active\":%s}", (entry->state & ACTIVE_STATE) ? "true" : "false");
     }
-    printf("%d\n", active);
+    puts("]}");
     return 0;
 }
