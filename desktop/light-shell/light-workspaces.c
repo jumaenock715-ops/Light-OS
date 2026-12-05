@@ -71,9 +71,8 @@ static const struct ext_workspace_handle_v1_listener workspace_listener = {
 static void manager_workspace_group(void *data,
         struct ext_workspace_manager_v1 *manager,
         struct ext_workspace_group_handle_v1 *group) {
-    (void)data; (void)manager;
-    /* Group membership is not needed for the single-output Light OS panel. */
-    ext_workspace_group_handle_v1_destroy(group);
+    (void)data; (void)manager; (void)group;
+    /* Keep the group proxy alive until disconnect; its initial events follow. */
 }
 
 static void manager_workspace(void *data,
