@@ -81,8 +81,8 @@ for fragment in ("entry->handle = NULL", "state.workspaces[i].handle != NULL"):
         raise SystemExit(f"Workspace proxy lifecycle is not guarded: {fragment}")
 for fragment in ("struct output_entry", "struct group_entry", "group_output_enter",
                  "group_output_leave", "group_workspace_enter", "group_workspace_leave",
-                 "wl_output_add_listener", "\\"groups\\":[", "\\"outputs\\":[",
-                 "\\"group\\":", "output_name"):
+                 "wl_output_add_listener", '"groups":[', '"outputs":[',
+                 '"group":', "output_name"):
     if fragment not in workspace_client:
         raise SystemExit(f"Workspace output association is missing: {fragment}")
 for fragment in ("workspace_group_outputs", 'data.get("groups", [])',
