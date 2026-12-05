@@ -29,7 +29,7 @@ PROTOCOL_XML="/usr/share/wayland-protocols/staging/ext-workspace/ext-workspace-v
 GENERATED_DIR="${WORK_DIR}/generated-workspace"
 mkdir -p -- "${GENERATED_DIR}"
 if [[ ! -r "${PROTOCOL_XML}" ]]; then
-    printf 'Missing ext-workspace protocol XML: %s\\n' "${PROTOCOL_XML}" >&2
+    printf 'Missing ext-workspace protocol XML: %s\n' "${PROTOCOL_XML}" >&2
     exit 1
 fi
 wayland-scanner client-header "${PROTOCOL_XML}" "${GENERATED_DIR}/ext-workspace-v1-client-protocol.h"
