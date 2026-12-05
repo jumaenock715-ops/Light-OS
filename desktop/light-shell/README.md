@@ -10,7 +10,7 @@ Light Shell is the host-side panel and launcher for the Normal User session.
 - Applications launch through registered desktop entries using GIO.
 - Live taskbar window list uses the wlroots foreign-toplevel protocol through `wlrctl`; the active window is identified with the protocol's active state and highlighted; selecting a window asks labwc to focus it.
 - Four labwc workspaces can be selected from the panel using `wtype` virtual-keyboard events or with Super+1–4. Super+Shift+1–4 sends the active window to a workspace without switching to it.
-- The panel's active-workspace marker is read from labwc's `ext-workspace-v1` Wayland protocol by the `light-workspaces` helper; it is not inferred from the last button clicked. The helper is compiled during the ISO build against Debian's `wayland-protocols` and `libwayland-client`.
+- The panel's active-workspace marker is read from the `ext-workspace-v1` Wayland protocol by the `light-workspaces` helper; it is not inferred from the last button clicked. The helper captures each compositor-provided workspace ID separately from its display name. Light Shell persists ID-to-panel-slot assignments in `~/.local/state/light-os/workspace-identities.json`, so a renamed workspace retains its panel slot when the compositor supplies a stable ID. Because the protocol makes IDs optional, a missing ID uses the numeric workspace name only as a session fallback; that fallback is not persisted as a stable identity. The helper is compiled during the ISO build against Debian's `wayland-protocols` and `libwayland-client`.
 - Terminal button starts foot; clock displays host local time.
 - Quick Settings reads and toggles Wi-Fi through NetworkManager (nmcli), with periodic state refresh.
 - Volume buttons adjust the default PipeWire sink through wpctl.
@@ -43,6 +43,7 @@ To run only the shell inside an existing compatible Wayland session:
 - The window list is limited to five visible entries and identifies windows by app ID/title, not a compositor-global unique handle.
 - The current panel tracks the active workspace but does not yet show each window's workspace membership.
 - Workspace status is not output-specific; multi-monitor workspace indicators are not yet supported.
+- Stable workspace identity depends on the compositor publishing protocol IDs. The shell has a non-persistent numeric-name fallback for compositors that omit IDs; runtime verification on the Debian Trixie labwc version is still required.
 - No notification daemon/panel integration or Settings application.
 - Wi-Fi changes depend on NetworkManager policy and user authorization.
 - No Android session controls until the Ethereal runtime exists.
