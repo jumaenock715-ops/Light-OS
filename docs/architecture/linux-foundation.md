@@ -22,7 +22,7 @@ The build uses Debian's Trixie archive areas `main`, `contrib` and `non-free-fir
 
 ## Why a live image first
 
-A live image gives us a repeatable way to validate the kernel and userspace before introducing disk partitioning, an installer, a custom desktop or Android. It allows the same artifact to be written to USB and booted on compatible x86-64 hardware.
+A live image gives us a repeatable way to validate the kernel, userspace and the current Light Shell prototype before introducing disk partitioning, an installer or the Android environment. The same artifact can be written to USB and booted on compatible x86-64 hardware.
 
 The first image is a development environment. Persistent installation, secure user provisioning, disk encryption, update/rollback and recovery are not yet implemented.
 
@@ -38,4 +38,4 @@ At this stage the build tracks the Debian Trixie repositories. This makes it eas
 
 ## First acceptance gate
 
-The first Linux foundation milestone is accepted only after the generated ISO boots in VMware and the checks in [the AMD64 live-image test guide](../installation/amd64-live-image.md) pass. Successful CI image creation alone is insufficient.
+The first Linux foundation milestone is accepted only after the generated ISO boots on a physical AMD64 machine and the checks in [the AMD64 live-image test guide](../installation/amd64-live-image.md) pass. Successful CI image creation alone is insufficient.
