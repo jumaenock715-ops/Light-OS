@@ -365,7 +365,7 @@ class LightShell(Gtk.Application):
             self._show_status(f"Could not switch to workspace {number}: {error}")
 
     def _load_workspace_identities(self) -> None:
-        """Load compositor workspace ID to stable panel-slot assignments."""
+        """Load workspace identity keys to stable panel-slot assignments."""
         try:
             with open(self.workspace_identity_path, "r", encoding="utf-8") as source:
                 data = json.load(source)
