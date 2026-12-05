@@ -288,9 +288,14 @@ int main(void) {
         if (!(state.workspaces[i].state & ACTIVE_STATE)) {
             continue;
         }
+        const char *slot_name = state.workspaces[i].name;
+        const char *prefix = "lightos-workspace-";
+        if (strncmp(slot_name, prefix, strlen(prefix)) == 0) {
+            slot_name += strlen(prefix);
+        }
         char *end = NULL;
         errno = 0;
-        long index = strtol(state.workspaces[i].name, &end, 10);
+        long index = strtol(slot_name, &end, 10);
         if (!errno && end && *end == '\0' && index >= 1 && index <= 4) {
             active = (int)index;
             break;
