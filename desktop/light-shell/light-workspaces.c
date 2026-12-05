@@ -13,7 +13,7 @@
 struct workspace_entry {
     struct ext_workspace_handle_v1 *handle;
     char name[64];
-    char id[256];
+    char *id;
     int has_id;
     uint32_t state;
 };
@@ -33,8 +33,9 @@ static void workspace_id(void *data, struct ext_workspace_handle_v1 *handle,
     if (entry == NULL || id == NULL || id[0] == '\0') {
         return;
     }
-    snprintf(entry->id, sizeof(entry->id), "%s", id);
-    entry->has_id = 1;
+    free(entry->id);
+    entry->id = strdup(id);
+    entry->has_id = entry->id != NULL;
 }
 
 static void print_json_string(const char *value) {
@@ -331,6 +332,8 @@ int main(void) {
             ext_workspace_handle_v1_destroy(state.workspaces[i].handle);
             state.workspaces[i].handle = NULL;
         }
+        free(state.workspaces[i].id);
+        state.workspaces[i].id = NULL;
     }
     ext_workspace_manager_v1_stop(state.manager);
     wl_display_roundtrip(state.display);
