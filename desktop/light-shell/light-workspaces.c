@@ -150,6 +150,8 @@ static const struct ext_workspace_manager_v1_listener manager_listener = {
     .finished = manager_finished,
 };
 
+static const struct wl_output_listener output_listener;
+
 static void registry_global(void *data, struct wl_registry *registry,
         uint32_t name, const char *interface, uint32_t version) {
     struct client_state *state = data;
