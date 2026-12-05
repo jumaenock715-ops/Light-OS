@@ -380,7 +380,7 @@ class LightShell(Gtk.Application):
             temporary = self.workspace_identity_path + ".tmp"
             with open(temporary, "w", encoding="utf-8") as target:
                 json.dump(self.workspace_slots, target, indent=2, sort_keys=True)
-                target.write("\\n")
+                target.write("\n")
             os.replace(temporary, self.workspace_identity_path)
         except OSError as exc:
             print(f"Could not save Light OS workspace identities: {exc}", file=sys.stderr)
