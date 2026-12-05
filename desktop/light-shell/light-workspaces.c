@@ -55,7 +55,12 @@ static void workspace_capabilities(void *data,
 
 static void workspace_removed(void *data,
         struct ext_workspace_handle_v1 *handle) {
-    (void)data;
+    struct workspace_entry *entry = data;
+    /* The protocol says this proxy is no longer valid after removal. */
+    if (entry != NULL && entry->handle == handle) {
+        entry->handle = NULL;
+        entry->state = 0;
+    }
     ext_workspace_handle_v1_destroy(handle);
 }
 
@@ -263,7 +268,11 @@ int main(void) {
     }
 
     for (size_t i = 0; i < state.count; i++) {
-        ext_workspace_handle_v1_destroy(state.workspaces[i].handle);
+        /* A removed event has already destroyed and cleared this proxy. */
+        if (state.workspaces[i].handle != NULL) {
+            ext_workspace_handle_v1_destroy(state.workspaces[i].handle);
+            state.workspaces[i].handle = NULL;
+        }
     }
     ext_workspace_manager_v1_stop(state.manager);
     wl_display_roundtrip(state.display);
