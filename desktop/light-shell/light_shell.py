@@ -69,6 +69,7 @@ class LightShell(Gtk.Application):
         self.recent_path = os.path.join(self.state_dir, "recent-apps.json")
         self.workspace_identity_path = os.path.join(self.state_dir, "workspace-identities.json")
         self.workspace_slots: dict[str, int] = {}
+        self.workspace_group_outputs: dict[int, tuple[str, ...]] = {}
         self._load_workspace_identities()
 
     def do_activate(self) -> None:
@@ -405,8 +406,14 @@ class LightShell(Gtk.Application):
         try:
             data = json.loads(output)
             workspaces = data.get("workspaces", [])
-            if not isinstance(workspaces, list):
+            groups = data.get("groups", [])
+            if not isinstance(workspaces, list) or not isinstance(groups, list):
                 return True
+            self.workspace_group_outputs = {
+                index: tuple(name for name in group.get("outputs", []) if isinstance(name, str))
+                for index, group in enumerate(groups)
+                if isinstance(group, dict) and isinstance(group.get("outputs", []), list)
+            }
         except (json.JSONDecodeError, AttributeError):
             return True
 
@@ -442,8 +449,11 @@ class LightShell(Gtk.Application):
                 # Unknown, ID-less compositor workspaces get only a
                 # session-local numeric-name fallback.
                 slot = name_slot
+            group_index = workspace.get("group")
             if workspace.get("active") is True:
                 active = slot
+                if isinstance(group_index, int):
+                    self.active_workspace_group = group_index
 
         if identities_changed:
             self._save_workspace_identities()
@@ -452,7 +462,11 @@ class LightShell(Gtk.Application):
         for number, button in self.workspace_buttons.items():
             if number == active:
                 button.add_css_class("workspace-active")
-                button.set_tooltip_text(f"Workspace {number} · Current")
+                outputs = self.workspace_group_outputs.get(
+                    getattr(self, "active_workspace_group", -1), ()
+                )
+                scope = ", ".join(outputs) if outputs else "compositor workspace group"
+                button.set_tooltip_text(f"Workspace {number} · Current · {scope}")
             else:
                 button.remove_css_class("workspace-active")
                 button.set_tooltip_text(f"Switch to workspace {number}")
