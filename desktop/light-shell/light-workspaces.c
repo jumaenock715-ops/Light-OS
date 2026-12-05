@@ -68,11 +68,48 @@ static const struct ext_workspace_handle_v1_listener workspace_listener = {
     .removed = workspace_removed,
 };
 
+static void group_capabilities(void *data,
+        struct ext_workspace_group_handle_v1 *group, uint32_t capabilities) {
+    (void)data; (void)group; (void)capabilities;
+}
+static void group_output_enter(void *data,
+        struct ext_workspace_group_handle_v1 *group, struct wl_output *output) {
+    (void)data; (void)group; (void)output;
+}
+static void group_output_leave(void *data,
+        struct ext_workspace_group_handle_v1 *group, struct wl_output *output) {
+    (void)data; (void)group; (void)output;
+}
+static void group_workspace_enter(void *data,
+        struct ext_workspace_group_handle_v1 *group,
+        struct ext_workspace_handle_v1 *workspace) {
+    (void)data; (void)group; (void)workspace;
+}
+static void group_workspace_leave(void *data,
+        struct ext_workspace_group_handle_v1 *group,
+        struct ext_workspace_handle_v1 *workspace) {
+    (void)data; (void)group; (void)workspace;
+}
+static void group_removed(void *data,
+        struct ext_workspace_group_handle_v1 *group) {
+    (void)data;
+    ext_workspace_group_handle_v1_destroy(group);
+}
+static const struct ext_workspace_group_handle_v1_listener group_listener = {
+    .capabilities = group_capabilities,
+    .output_enter = group_output_enter,
+    .output_leave = group_output_leave,
+    .workspace_enter = group_workspace_enter,
+    .workspace_leave = group_workspace_leave,
+    .removed = group_removed,
+};
+
 static void manager_workspace_group(void *data,
         struct ext_workspace_manager_v1 *manager,
         struct ext_workspace_group_handle_v1 *group) {
-    (void)data; (void)manager; (void)group;
-    /* Keep the group proxy alive until disconnect; its initial events follow. */
+    (void)data; (void)manager;
+    /* Consume initial group events; this panel currently targets one output. */
+    ext_workspace_group_handle_v1_add_listener(group, &group_listener, NULL);
 }
 
 static void manager_workspace(void *data,
