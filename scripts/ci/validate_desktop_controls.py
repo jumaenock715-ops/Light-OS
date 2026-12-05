@@ -55,5 +55,11 @@ for fragment in ("wayland-scanner client-header", "wayland-scanner private-code"
         raise SystemExit(f"Live image build does not compile workspace helper: {fragment}")
 if "light-workspaces" not in source or "_refresh_workspaces" not in methods:
     raise SystemExit("Light Shell does not consume compositor workspace state")
+if "GLib.timeout_add_seconds(10, self._refresh_wifi)" not in source:
+    raise SystemExit("Light Shell does not periodically refresh Wi-Fi state")
+
+for fragment in ("entry->handle = NULL", "state.workspaces[i].handle != NULL"):
+    if fragment not in workspace_client:
+        raise SystemExit(f"Workspace proxy lifecycle is not guarded: {fragment}")
 
 print("Light Shell window and workspace integration checks passed.")
