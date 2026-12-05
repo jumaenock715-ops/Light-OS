@@ -4,7 +4,14 @@
     <decoration>server</decoration>
     <gap>0</gap>
   </core>
-  <desktops number="4" />
+  <desktops number="4">
+    <names>
+      <name>lightos-workspace-1</name>
+      <name>lightos-workspace-2</name>
+      <name>lightos-workspace-3</name>
+      <name>lightos-workspace-4</name>
+    </names>
+  </desktops>
   <keyboard>
     <keybind key="W-Return"><action name="Execute" command="foot"/></keybind>
     <keybind key="W-e"><action name="Execute" command="light-shell"/></keybind>
