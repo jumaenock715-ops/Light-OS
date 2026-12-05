@@ -79,5 +79,16 @@ if "GLib.timeout_add_seconds(10, self._refresh_wifi)" not in source:
 for fragment in ("entry->handle = NULL", "state.workspaces[i].handle != NULL"):
     if fragment not in workspace_client:
         raise SystemExit(f"Workspace proxy lifecycle is not guarded: {fragment}")
+for fragment in ("struct output_entry", "struct group_entry", "group_output_enter",
+                 "group_output_leave", "group_workspace_enter", "group_workspace_leave",
+                 "wl_output_add_listener", "\\"groups\\":[", "\\"outputs\\":[",
+                 "\\"group\\":", "output_name"):
+    if fragment not in workspace_client:
+        raise SystemExit(f"Workspace output association is missing: {fragment}")
+for fragment in ("workspace_group_outputs", 'data.get("groups", [])',
+                 'group.get("outputs", [])', "self.active_workspace_group",
+                 " · {scope}"):
+    if fragment not in source:
+        raise SystemExit(f"Light Shell does not expose output-group scope: {fragment}")
 
 print("Light Shell window and workspace integration checks passed.")
