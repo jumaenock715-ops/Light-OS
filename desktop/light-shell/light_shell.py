@@ -58,7 +58,11 @@ class LightShell(Gtk.Application):
         self.apps: list[Gio.AppInfo] = []
         self.recent_ids: list[str] = []
         self.view_mode = "apps"
-        self.recent_path = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "light-os", "recent-apps.json")
+        self.state_dir = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "light-os")
+        self.recent_path = os.path.join(self.state_dir, "recent-apps.json")
+        self.workspace_identity_path = os.path.join(self.state_dir, "workspace-identities.json")
+        self.workspace_slots: dict[str, int] = {}
+        self._load_workspace_identities()
 
     def do_activate(self) -> None:
         if self.panel is not None:
@@ -353,8 +357,36 @@ class LightShell(Gtk.Application):
         if not ok:
             self._show_status(f"Could not switch to workspace {number}: {error}")
 
+    def _load_workspace_identities(self) -> None:
+        """Load compositor workspace ID to stable panel-slot assignments."""
+        try:
+            with open(self.workspace_identity_path, "r", encoding="utf-8") as source:
+                data = json.load(source)
+            if isinstance(data, dict):
+                self.workspace_slots = {
+                    workspace_id: slot
+                    for workspace_id, slot in data.items()
+                    if isinstance(workspace_id, str)
+                    and isinstance(slot, int)
+                    and not isinstance(slot, bool)
+                    and 1 <= slot <= 4
+                }
+        except (OSError, json.JSONDecodeError):
+            self.workspace_slots = {}
+
+    def _save_workspace_identities(self) -> None:
+        try:
+            os.makedirs(self.state_dir, exist_ok=True)
+            temporary = self.workspace_identity_path + ".tmp"
+            with open(temporary, "w", encoding="utf-8") as target:
+                json.dump(self.workspace_slots, target, indent=2, sort_keys=True)
+                target.write("\\n")
+            os.replace(temporary, self.workspace_identity_path)
+        except OSError as exc:
+            print(f"Could not save Light OS workspace identities: {exc}", file=sys.stderr)
+
     def _refresh_workspaces(self) -> bool:
-        """Read the compositor's authoritative active workspace via ext-workspace-v1."""
+        """Track stable protocol IDs separately from visible workspace names."""
         if not self.workspace_buttons:
             return True
         if not command_exists("light-workspaces"):
@@ -364,9 +396,39 @@ class LightShell(Gtk.Application):
             # Keep the last known state during a transient compositor error.
             return True
         try:
-            active = int(output.strip())
-        except ValueError:
+            data = json.loads(output)
+            workspaces = data.get("workspaces", [])
+            if not isinstance(workspaces, list):
+                return True
+        except (json.JSONDecodeError, AttributeError):
             return True
+
+        active = 0
+        identities_changed = False
+        for workspace in workspaces:
+            if not isinstance(workspace, dict):
+                continue
+            name = workspace.get("name", "")
+            workspace_id = workspace.get("id")
+            try:
+                name_slot = int(name)
+            except (TypeError, ValueError):
+                name_slot = 0
+            if workspace_id:
+                slot = self.workspace_slots.get(workspace_id, 0)
+                if not slot and name_slot in self.workspace_buttons:
+                    slot = name_slot
+                    self.workspace_slots[workspace_id] = slot
+                    identities_changed = True
+            else:
+                # Some compositors do not publish protocol IDs. This is a
+                # session-only compatibility path, not a stable identity.
+                slot = name_slot
+            if workspace.get("active") is True:
+                active = slot
+
+        if identities_changed:
+            self._save_workspace_identities()
         if active not in self.workspace_buttons:
             return True
         for number, button in self.workspace_buttons.items():
