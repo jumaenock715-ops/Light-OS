@@ -23,6 +23,16 @@ jobs:
         run: python3 -m py_compile desktop/light-shell/light_shell.py
       - name: Validate window and workspace integration wiring
         run: python3 scripts/ci/validate_desktop_controls.py
+      - name: Compile-check ext-workspace Wayland client
+        run: |
+          docker run --rm --volume "$GITHUB_WORKSPACE:/workspace" --workdir /workspace debian:trixie bash -euc '
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gcc libwayland-dev libwayland-bin wayland-protocols
+            mkdir -p /tmp/light-workspaces
+            wayland-scanner client-header /usr/share/wayland-protocols/staging/ext-workspace/ext-workspace-v1.xml /tmp/light-workspaces/ext-workspace-v1-client-protocol.h
+            wayland-scanner private-code /usr/share/wayland-protocols/staging/ext-workspace/ext-workspace-v1.xml /tmp/light-workspaces/ext-workspace-v1-protocol.c
+            cc -std=c11 -Wall -Wextra -Wno-unused-parameter -I/tmp/light-workspaces desktop/light-shell/light-workspaces.c /tmp/light-workspaces/ext-workspace-v1-protocol.c -lwayland-client -o /tmp/light-workspaces/light-workspaces
+          '
       - name: Syntax-check session scripts
         run: sh -n desktop/session/light-session desktop/session/light-shell desktop/labwc/autostart
       - name: Check session script variable expansion
