@@ -418,6 +418,7 @@ class LightShell(Gtk.Application):
             return True
 
         active = 0
+        self.active_workspace_group = None
         identities_changed = False
         for workspace in workspaces:
             if not isinstance(workspace, dict):
