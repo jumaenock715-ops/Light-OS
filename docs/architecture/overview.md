@@ -43,7 +43,7 @@ Current implementation direction:
 
 The compositor is separate from Light Shell. A shell crash must not require replacing the compositor or rebooting the host.
 
-The current shell source also includes a taskbar window list/focus action, four workspace shortcuts, a protocol-based active-workspace indicator, and persistent Recents. These are source-level implementations; live labwc behaviour remains unverified. Window-to-workspace membership and focused-window highlighting are not implemented.
+The current shell source also includes a taskbar window list/focus action with active-window highlighting, four workspace shortcuts, a protocol-based active-workspace indicator, and persistent Recents. These are source-level implementations; live labwc behaviour remains unverified. Window-to-workspace membership and focused-window highlighting are not implemented.
 
 ## 3. Normal User session
 
@@ -65,7 +65,7 @@ Implemented in source:
 
 Not yet implemented:
 
-- Stable window identity, focused-window indication and window-to-workspace membership.
+- Stable window identity and window-to-workspace membership.
 - Full Settings application.
 - Notification daemon and grouped actionable notifications.
 - Brightness, Bluetooth, battery and display controls.
