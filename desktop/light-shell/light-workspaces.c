@@ -10,19 +10,32 @@
 #define MAX_WORKSPACES 32
 #define ACTIVE_STATE 1u
 
+#define MAX_GROUPS 8
+#define MAX_OUTPUTS 16
+struct output_entry { struct wl_output *handle; char name[128]; };
+struct group_entry;
 struct workspace_entry {
     struct ext_workspace_handle_v1 *handle;
     char name[64];
     char *id;
     int has_id;
     uint32_t state;
+    struct group_entry *group;
 };
-
+struct client_state;
+struct group_entry {
+    struct ext_workspace_group_handle_v1 *handle;
+    struct client_state *state;
+    struct output_entry *outputs[MAX_OUTPUTS];
+    size_t output_count;
+};
 struct client_state {
     struct wl_display *display;
     struct ext_workspace_manager_v1 *manager;
     struct workspace_entry workspaces[MAX_WORKSPACES];
-    size_t count;
+    struct group_entry groups[MAX_GROUPS];
+    struct output_entry outputs[MAX_OUTPUTS];
+    size_t count, group_count, output_count;
     int manager_done;
 };
 
@@ -108,27 +121,38 @@ static void group_capabilities(void *data,
         struct ext_workspace_group_handle_v1 *group, uint32_t capabilities) {
     (void)data; (void)group; (void)capabilities;
 }
-static void group_output_enter(void *data,
-        struct ext_workspace_group_handle_v1 *group, struct wl_output *output) {
-    (void)data; (void)group; (void)output;
+static struct output_entry *find_output(struct client_state *s, struct wl_output *o) {
+    for (size_t i=0;i<s->output_count;i++) if (s->outputs[i].handle==o) return &s->outputs[i];
+    return NULL;
 }
-static void group_output_leave(void *data,
-        struct ext_workspace_group_handle_v1 *group, struct wl_output *output) {
-    (void)data; (void)group; (void)output;
+static struct workspace_entry *find_workspace(struct client_state *s, struct ext_workspace_handle_v1 *w) {
+    for (size_t i=0;i<s->count;i++) if (s->workspaces[i].handle==w) return &s->workspaces[i];
+    return NULL;
 }
-static void group_workspace_enter(void *data,
-        struct ext_workspace_group_handle_v1 *group,
-        struct ext_workspace_handle_v1 *workspace) {
-    (void)data; (void)group; (void)workspace;
+static void group_output_enter(void *data, struct ext_workspace_group_handle_v1 *group, struct wl_output *output) {
+    struct group_entry *g=data; (void)group;
+    struct output_entry *o=find_output(g->state,output); if (!o) return;
+    for(size_t i=0;i<g->output_count;i++) if(g->outputs[i]==o) return;
+    if(g->output_count<MAX_OUTPUTS) g->outputs[g->output_count++]=o;
 }
-static void group_workspace_leave(void *data,
-        struct ext_workspace_group_handle_v1 *group,
-        struct ext_workspace_handle_v1 *workspace) {
-    (void)data; (void)group; (void)workspace;
+static void group_output_leave(void *data, struct ext_workspace_group_handle_v1 *group, struct wl_output *output) {
+    struct group_entry *g=data; (void)group;
+    struct output_entry *o=find_output(g->state,output);
+    for(size_t i=0;i<g->output_count;i++) if(g->outputs[i]==o) {
+        for(size_t j=i+1;j<g->output_count;j++) g->outputs[j-1]=g->outputs[j];
+        g->output_count--; break;
+    }
 }
-static void group_removed(void *data,
-        struct ext_workspace_group_handle_v1 *group) {
-    (void)data;
+static void group_workspace_enter(void *data, struct ext_workspace_group_handle_v1 *group, struct ext_workspace_handle_v1 *workspace) {
+    struct group_entry *g=data; (void)group;
+    struct workspace_entry *w=find_workspace(g->state,workspace); if(w) w->group=g;
+}
+static void group_workspace_leave(void *data, struct ext_workspace_group_handle_v1 *group, struct ext_workspace_handle_v1 *workspace) {
+    struct group_entry *g=data; (void)group;
+    struct workspace_entry *w=find_workspace(g->state,workspace); if(w && w->group==g) w->group=NULL;
+}
+static void group_removed(void *data, struct ext_workspace_group_handle_v1 *group) {
+    struct group_entry *g=data; if(g && g->handle==group) g->handle=NULL;
     ext_workspace_group_handle_v1_destroy(group);
 }
 static const struct ext_workspace_group_handle_v1_listener group_listener = {
@@ -140,12 +164,13 @@ static const struct ext_workspace_group_handle_v1_listener group_listener = {
     .removed = group_removed,
 };
 
-static void manager_workspace_group(void *data,
-        struct ext_workspace_manager_v1 *manager,
+static void manager_workspace_group(void *data, struct ext_workspace_manager_v1 *manager,
         struct ext_workspace_group_handle_v1 *group) {
-    (void)data; (void)manager;
-    /* Consume initial group events; this panel currently targets one output. */
-    ext_workspace_group_handle_v1_add_listener(group, &group_listener, NULL);
+    struct client_state *s=data; (void)manager;
+    if(s->group_count>=MAX_GROUPS) { ext_workspace_group_handle_v1_destroy(group); return; }
+    struct group_entry *g=&s->groups[s->group_count++]; memset(g,0,sizeof(*g));
+    g->handle=group; g->state=s;
+    ext_workspace_group_handle_v1_add_listener(group,&group_listener,g);
 }
 
 static void manager_workspace(void *data,
@@ -193,11 +218,10 @@ static void registry_global(void *data, struct wl_registry *registry,
     struct client_state *state = data;
     if (strcmp(interface, "wl_output") == 0) {
         uint32_t output_version = version < 4 ? version : 4;
-        struct wl_output *output = wl_registry_bind(registry, name,
-            &wl_output_interface, output_version);
-        if (output) {
-            wl_output_add_listener(output, &output_listener, NULL);
-        }
+        if(state->output_count>=MAX_OUTPUTS) return;
+        struct output_entry *o=&state->outputs[state->output_count++]; memset(o,0,sizeof(*o));
+        o->handle=wl_registry_bind(registry,name,&wl_output_interface,output_version);
+        if(o->handle) wl_output_add_listener(o->handle,&output_listener,o); else state->output_count--;
         return;
     }
     if (strcmp(interface, ext_workspace_manager_v1_interface.name) != 0 ||
@@ -235,7 +259,8 @@ static void output_scale(void *data, struct wl_output *output, int32_t factor) {
     (void)data; (void)output; (void)factor;
 }
 static void output_name(void *data, struct wl_output *output, const char *name) {
-    (void)data; (void)output; (void)name;
+    struct output_entry *o=data; (void)output;
+    if(o && name) snprintf(o->name,sizeof(o->name),"%s",name);
 }
 static void output_description(void *data, struct wl_output *output,
                                const char *description) {
@@ -303,7 +328,17 @@ int main(void) {
         }
     }
 
-    printf("{\"active\":%d,\"workspaces\":[", active);
+    printf("{\"active\":%d,\"groups\":[", active);
+    for(size_t i=0;i<state.group_count;i++) {
+        if(i) putchar(',');
+        fputs("{\"outputs\":[",stdout);
+        for(size_t j=0;j<state.groups[i].output_count;j++) {
+            if(j) putchar(',');
+            print_json_string(state.groups[i].outputs[j]->name);
+        }
+        fputs("]}",stdout);
+    }
+    fputs("],\"workspaces\":[",stdout);
     int first = 1;
     for (size_t i = 0; i < state.count; i++) {
         const struct workspace_entry *entry = &state.workspaces[i];
@@ -322,7 +357,8 @@ int main(void) {
         }
         fputs(",\"name\":", stdout);
         print_json_string(entry->name);
-        printf(",\"active\":%s}", (entry->state & ACTIVE_STATE) ? "true" : "false");
+        printf(",\"active\":%s,\"group\":", (entry->state & ACTIVE_STATE) ? "true" : "false");
+        if(entry->group) printf("%zu}",(size_t)(entry->group-state.groups)); else fputs("null}",stdout);
     }
     puts("]}");
 
@@ -335,6 +371,8 @@ int main(void) {
         free(state.workspaces[i].id);
         state.workspaces[i].id = NULL;
     }
+    for(size_t i=0;i<state.group_count;i++) if(state.groups[i].handle) ext_workspace_group_handle_v1_destroy(state.groups[i].handle);
+    for(size_t i=0;i<state.output_count;i++) if(state.outputs[i].handle) wl_output_destroy(state.outputs[i].handle);
     ext_workspace_manager_v1_stop(state.manager);
     wl_display_roundtrip(state.display);
     ext_workspace_manager_v1_destroy(state.manager);
