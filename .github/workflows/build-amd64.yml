@@ -31,7 +31,7 @@ jobs:
               apt-get update
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
                 ca-certificates debian-archive-keyring debootstrap file live-build rsync \
-                squashfs-tools xorriso
+                squashfs-tools xorriso gcc libwayland-dev libwayland-bin wayland-protocols
               bash scripts/build/build-amd64-live.sh
             '
       - name: Upload ISO and checksum
