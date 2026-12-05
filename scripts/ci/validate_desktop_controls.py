@@ -46,7 +46,7 @@ for action in (("GoToDesktop", "1"), ("GoToDesktop", "2"), ("GoToDesktop", "3"),
         raise SystemExit(f"Missing labwc workspace action: {action}")
 
 workspace_client = (ROOT / "desktop/light-shell/light-workspaces.c").read_text(encoding="utf-8")
-for fragment in ("ext_workspace_manager_v1_interface", "ACTIVE_STATE", "workspace_id", "has_id", "print_json_string", '"id":', '"workspaces":'):
+for fragment in ("ext_workspace_manager_v1_interface", "ACTIVE_STATE", "workspace_id", "has_id", "print_json_string", "entry->has_id", "state.workspaces[i].state & ACTIVE_STATE"):
     if fragment not in workspace_client:
         raise SystemExit(f"Workspace state client is missing required protocol logic: {fragment}")
 build_script = (ROOT / "scripts/build/build-amd64-live.sh").read_text(encoding="utf-8")
