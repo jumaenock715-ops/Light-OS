@@ -1,0 +1,201 @@
+#define _POSIX_C_SOURCE 200809L
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wayland-client.h>
+#include "ext-workspace-v1-client-protocol.h"
+
+#define MAX_WORKSPACES 32
+#define ACTIVE_STATE 1u
+
+struct workspace_entry {
+    struct ext_workspace_handle_v1 *handle;
+    char name[64];
+    uint32_t state;
+};
+
+struct client_state {
+    struct wl_display *display;
+    struct ext_workspace_manager_v1 *manager;
+    struct workspace_entry workspaces[MAX_WORKSPACES];
+    size_t count;
+    int manager_done;
+};
+
+static void workspace_id(void *data, struct ext_workspace_handle_v1 *handle,
+                         const char *id) {
+    (void)data; (void)handle; (void)id;
+}
+
+static void workspace_name(void *data, struct ext_workspace_handle_v1 *handle,
+                           const char *name) {
+    struct workspace_entry *entry = data;
+    (void)handle;
+    snprintf(entry->name, sizeof(entry->name), "%s", name);
+}
+
+static void workspace_coordinates(void *data,
+        struct ext_workspace_handle_v1 *handle, struct wl_array *coordinates) {
+    (void)data; (void)handle; (void)coordinates;
+}
+
+static void workspace_state(void *data, struct ext_workspace_handle_v1 *handle,
+                             uint32_t state) {
+    struct workspace_entry *entry = data;
+    (void)handle;
+    entry->state = state;
+}
+
+static void workspace_capabilities(void *data,
+        struct ext_workspace_handle_v1 *handle, uint32_t capabilities) {
+    (void)data; (void)handle; (void)capabilities;
+}
+
+static void workspace_removed(void *data,
+        struct ext_workspace_handle_v1 *handle) {
+    (void)data;
+    ext_workspace_handle_v1_destroy(handle);
+}
+
+static const struct ext_workspace_handle_v1_listener workspace_listener = {
+    .id = workspace_id,
+    .name = workspace_name,
+    .coordinates = workspace_coordinates,
+    .state = workspace_state,
+    .capabilities = workspace_capabilities,
+    .removed = workspace_removed,
+};
+
+static void manager_workspace_group(void *data,
+        struct ext_workspace_manager_v1 *manager,
+        struct ext_workspace_group_handle_v1 *group) {
+    (void)data; (void)manager;
+    /* Group membership is not needed for the single-output Light OS panel. */
+    ext_workspace_group_handle_v1_destroy(group);
+}
+
+static void manager_workspace(void *data,
+        struct ext_workspace_manager_v1 *manager,
+        struct ext_workspace_handle_v1 *handle) {
+    struct client_state *state = data;
+    (void)manager;
+    if (state->count >= MAX_WORKSPACES) {
+        ext_workspace_handle_v1_destroy(handle);
+        return;
+    }
+    struct workspace_entry *entry = &state->workspaces[state->count++];
+    memset(entry, 0, sizeof(*entry));
+    entry->handle = handle;
+    if (ext_workspace_handle_v1_add_listener(handle, &workspace_listener, entry) < 0) {
+        state->count--;
+        ext_workspace_handle_v1_destroy(handle);
+    }
+}
+
+static void manager_done(void *data, struct ext_workspace_manager_v1 *manager) {
+    struct client_state *state = data;
+    (void)manager;
+    state->manager_done = 1;
+}
+
+static void manager_finished(void *data,
+        struct ext_workspace_manager_v1 *manager) {
+    struct client_state *state = data;
+    (void)manager;
+    state->manager_done = 1;
+}
+
+static const struct ext_workspace_manager_v1_listener manager_listener = {
+    .workspace_group = manager_workspace_group,
+    .workspace = manager_workspace,
+    .done = manager_done,
+    .finished = manager_finished,
+};
+
+static void registry_global(void *data, struct wl_registry *registry,
+        uint32_t name, const char *interface, uint32_t version) {
+    struct client_state *state = data;
+    if (strcmp(interface, ext_workspace_manager_v1_interface.name) != 0 ||
+        state->manager != NULL) {
+        return;
+    }
+    uint32_t bind_version = version < 1 ? version : 1;
+    state->manager = wl_registry_bind(registry, name,
+        &ext_workspace_manager_v1_interface, bind_version);
+    if (state->manager) {
+        ext_workspace_manager_v1_add_listener(state->manager,
+            &manager_listener, state);
+    }
+}
+
+static void registry_remove(void *data, struct wl_registry *registry,
+                            uint32_t name) {
+    (void)data; (void)registry; (void)name;
+}
+
+static const struct wl_registry_listener registry_listener = {
+    .global = registry_global,
+    .global_remove = registry_remove,
+};
+
+int main(void) {
+    struct client_state state = {0};
+    state.display = wl_display_connect(NULL);
+    if (!state.display) {
+        fputs("workspace-status-unavailable\n", stderr);
+        return 3;
+    }
+
+    struct wl_registry *registry = wl_display_get_registry(state.display);
+    if (!registry || wl_registry_add_listener(registry,
+            &registry_listener, &state) < 0 ||
+        wl_display_roundtrip(state.display) < 0) {
+        wl_display_disconnect(state.display);
+        return 3;
+    }
+    if (!state.manager) {
+        puts("0");
+        wl_registry_destroy(registry);
+        wl_display_disconnect(state.display);
+        return 2;
+    }
+
+    if (wl_display_roundtrip(state.display) < 0) {
+        ext_workspace_manager_v1_destroy(state.manager);
+        wl_registry_destroy(registry);
+        wl_display_disconnect(state.display);
+        return 3;
+    }
+
+    int active = 0;
+    for (size_t i = 0; i < state.count; i++) {
+        if (!(state.workspaces[i].state & ACTIVE_STATE)) {
+            continue;
+        }
+        char *end = NULL;
+        errno = 0;
+        long index = strtol(state.workspaces[i].name, &end, 10);
+        if (!errno && end && *end == '\0' && index >= 1 && index <= 4) {
+            active = (int)index;
+            break;
+        }
+    }
+
+    for (size_t i = 0; i < state.count; i++) {
+        ext_workspace_handle_v1_destroy(state.workspaces[i].handle);
+    }
+    ext_workspace_manager_v1_stop(state.manager);
+    wl_display_roundtrip(state.display);
+    ext_workspace_manager_v1_destroy(state.manager);
+    wl_registry_destroy(registry);
+    wl_display_disconnect(state.display);
+
+    if (active == 0) {
+        puts("0");
+        return 2;
+    }
+    printf("%d\n", active);
+    return 0;
+}
