@@ -19,6 +19,9 @@ if missing:
 for fragment in (
     '["wlrctl", "toplevel", "list"]',
     '["wlrctl", "toplevel", "focus"',
+    '["wlrctl", "toplevel", "find"',
+    'state:active',
+    'window-active',
     '["wtype", "-M", "logo", "-k"',
 ):
     if fragment not in source:
