@@ -87,9 +87,9 @@ for fragment in ("struct output_entry", "struct group_entry", "group_output_ente
         raise SystemExit(f"Workspace output association is missing: {fragment}")
 for fragment in ("workspace_group_outputs", 'data.get("groups", [])',
                  'group.get("outputs", [])', "self.active_workspace_group",
-                 '"panel_records"', '"_build_additional_panel"',
-                 '"_monitors_changed"', 'LayerShell.set_monitor',
-                 'group_for_output', '"workspace_buttons"'):
+                 "self.panel_records", "def _build_additional_panel",
+                 "def _monitors_changed", "LayerShell.set_monitor",
+                 "group_for_output", '"workspace_buttons"'):
 
     if fragment not in source:
         raise SystemExit(f"Light Shell does not expose output-group scope: {fragment}")
