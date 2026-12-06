@@ -89,7 +89,11 @@ for fragment in ("workspace_group_outputs", 'data.get("groups", [])',
                  'group.get("outputs", [])', "self.active_workspace_group",
                  "self.panel_records", "def _build_additional_panel",
                  "def _monitors_changed", "LayerShell.set_monitor",
-                 "group_for_output", "active_by_group", '"workspace_buttons"'):
+                 "group_for_output", "active_by_group", '"workspace_buttons"',
+                 'record["launcher_anchor"]', 'record["quick_anchor"]',
+                 '"launcher": popover', '"quick"], popover',
+                 '"_toggle_record_popover"', '"_build_launcher"', '"_build_quick_settings"',
+                 'record.get("launcher") is not None', 'record.get("quick") is not None'):
 
     if fragment not in source:
         raise SystemExit(f"Light Shell does not expose output-group scope: {fragment}")
