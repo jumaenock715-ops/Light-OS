@@ -135,6 +135,8 @@ for fragment in ("output_enter", "output_leave", "wl_output_interface", "wl_outp
         raise SystemExit(f"Per-monitor window output tracking is missing: {fragment}")
 for fragment in ('tuple(sorted(item.get("outputs", [])))', 'connector in item.get("outputs", [])',
                  "primary_connector", "panel_windows",
+                 "Gtk.ScrolledWindow()", "window_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)",
+                 "window_scroll.set_max_content_width(440)", "for item in panel_windows:",
                  'item.get("minimized"), item.get("maximized"), item.get("fullscreen")',
                  'state_label = Gtk.Label(label=" / ".join(state_names))',
                  'state_description = ", ".join(state_names) if state_names else "Normal"'):

@@ -173,7 +173,13 @@ class LightShell(Gtk.Application):
         surface.append(launcher_button)
         self.window_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         self.window_box.set_hexpand(False)
-        surface.append(self.window_box)
+        window_scroll = Gtk.ScrolledWindow()
+        window_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+        window_scroll.set_min_content_width(180)
+        window_scroll.set_max_content_width(440)
+        window_scroll.set_propagate_natural_width(False)
+        window_scroll.set_child(self.window_box)
+        surface.append(window_scroll)
         terminal_button = Gtk.Button(label="Terminal")
         terminal_button.add_css_class("panel-button")
         terminal_button.connect("clicked", self._launch_terminal)
@@ -245,7 +251,13 @@ class LightShell(Gtk.Application):
         surface.append(launcher_button)
 
         window_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
-        surface.append(window_box)
+        window_scroll = Gtk.ScrolledWindow()
+        window_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+        window_scroll.set_min_content_width(180)
+        window_scroll.set_max_content_width(440)
+        window_scroll.set_propagate_natural_width(False)
+        window_scroll.set_child(window_box)
+        surface.append(window_scroll)
         terminal_button = Gtk.Button(label="Terminal")
         terminal_button.add_css_class("panel-button")
         terminal_button.connect("clicked", self._launch_terminal)
@@ -747,7 +759,7 @@ class LightShell(Gtk.Application):
                 following = child.get_next_sibling()
                 box.remove(child)
                 child = following
-            for item in panel_windows[:5]:
+            for item in panel_windows:
                 identity = str(item.get("id", ""))
                 title = item.get("title") or item.get("app_id") or "Untitled window"
                 label = title if len(title) <= 18 else title[:17] + "…"
