@@ -233,7 +233,7 @@ class LightShell(Gtk.Application):
         brand = Gtk.Button(label="◈")
         brand.add_css_class("panel-button")
         brand.set_tooltip_text(f"Light OS · {connector}")
-        brand.connect("clicked", lambda *_: self._toggle_popover(self.launcher))
+        brand.connect("clicked", lambda *_: self._toggle_record_popover(record, "launcher"))
         surface.append(brand)
         left_spacer = Gtk.Box()
         left_spacer.set_hexpand(True)
@@ -241,7 +241,7 @@ class LightShell(Gtk.Application):
         launcher_button = Gtk.Button(label="●  Apps")
         launcher_button.add_css_class("panel-button")
         launcher_button.set_tooltip_text("Open application launcher")
-        launcher_button.connect("clicked", lambda *_: self._toggle_popover(self.launcher))
+        launcher_button.connect("clicked", lambda *_: self._toggle_record_popover(record, "launcher"))
         surface.append(launcher_button)
 
         window_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
@@ -270,7 +270,7 @@ class LightShell(Gtk.Application):
         quick_button = Gtk.Button(label="☷")
         quick_button.add_css_class("panel-button")
         quick_button.set_tooltip_text("Quick Settings")
-        quick_button.connect("clicked", lambda *_: self._toggle_popover(self.quick))
+        quick_button.connect("clicked", lambda *_: self._toggle_record_popover(record, "quick"))
         surface.append(quick_button)
         record.update({
             "panel": panel, "monitor": monitor, "connector": connector,
@@ -717,6 +717,7 @@ class LightShell(Gtk.Application):
         )
         signature = tuple(
             (item.get("id"), item.get("app_id"), item.get("title"), item.get("active"),
+             item.get("minimized"), item.get("maximized"), item.get("fullscreen"),
              tuple(sorted(item.get("outputs", []))) if isinstance(item.get("outputs"), list) else ())
             for item in windows
         )
@@ -727,6 +728,7 @@ class LightShell(Gtk.Application):
     def _set_window_buttons(self, windows: list[dict]) -> None:
         self.window_signature = tuple(
             (item.get("id"), item.get("app_id"), item.get("title"), item.get("active"),
+             item.get("minimized"), item.get("maximized"), item.get("fullscreen"),
              tuple(sorted(item.get("outputs", []))) if isinstance(item.get("outputs"), list) else ())
             for item in windows
         )
@@ -754,20 +756,40 @@ class LightShell(Gtk.Application):
                 button.add_css_class("panel-button")
                 if item.get("active"):
                     button.add_css_class("window-active")
+                state_names = []
+                if item.get("minimized"):
+                    state_names.append("Minimized")
+                if item.get("maximized"):
+                    state_names.append("Maximized")
+                if item.get("fullscreen"):
+                    state_names.append("Fullscreen")
+                state_description = ", ".join(state_names) if state_names else "Normal"
                 button.set_tooltip_text(
-                    f"{title} · {item.get('app_id', '')} · Window {identity}"
+                    f"{title} · {item.get('app_id', '')} · Window {identity} · {state_description}"
                 )
                 button.connect("clicked", self._focus_window, identity)
                 window_row.append(button)
+                if state_names:
+                    state_label = Gtk.Label(label=" / ".join(state_names))
+                    state_label.add_css_class("window-state")
+                    state_label.set_tooltip_text(state_description)
+                    window_row.append(state_label)
                 menu_button = Gtk.MenuButton(label="⋯")
                 menu_button.add_css_class("panel-button")
                 menu_button.set_tooltip_text(f"Window actions for {title}")
                 actions = Gtk.Popover()
                 action_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-                for action, caption in (("minimize", "Minimize"), ("restore", "Restore"),
-                                        ("maximize", "Maximize"), ("close", "Close")):
+                can_restore = bool(item.get("minimized") or item.get("maximized") or item.get("fullscreen"))
+                action_states = (
+                    ("minimize", "Minimize", not bool(item.get("minimized"))),
+                    ("restore", "Restore", can_restore),
+                    ("maximize", "Maximize", not bool(item.get("maximized") or item.get("fullscreen"))),
+                    ("close", "Close", True),
+                )
+                for action, caption, enabled in action_states:
                     action_button = Gtk.Button(label=caption)
                     action_button.add_css_class("panel-button")
+                    action_button.set_sensitive(enabled)
                     action_button.connect("clicked", self._window_action, identity, action, actions)
                     action_box.append(action_button)
                 actions.set_child(action_box)

@@ -93,8 +93,10 @@ for fragment in ('\\"minimized\\":%s', '\\"maximized\\":%s', '\\"fullscreen\\":%
     if fragment not in toplevel_client:
         raise SystemExit(f"Window state reporting is missing: {fragment}")
 for fragment in ('def _window_action', 'menu_button.set_popover(actions)',
-                 '("minimize", "Minimize")', '("restore", "Restore")',
-                 '("maximize", "Maximize")', '("close", "Close")',
+                 '("minimize", "Minimize", not bool(item.get("minimized")))',
+                 '("restore", "Restore", can_restore)',
+                 '("maximize", "Maximize", not bool(item.get("maximized") or item.get("fullscreen")))',
+                 '("close", "Close", True)', 'action_button.set_sensitive(enabled)',
                  'tracker.stdin.write(f"{action} {identity}\\n")'):
     if fragment not in source:
         raise SystemExit(f"Window action UI is missing: {fragment}")
@@ -132,7 +134,10 @@ for fragment in ("output_enter", "output_leave", "wl_output_interface", "wl_outp
     if fragment not in toplevel_client:
         raise SystemExit(f"Per-monitor window output tracking is missing: {fragment}")
 for fragment in ('tuple(sorted(item.get("outputs", [])))', 'connector in item.get("outputs", [])',
-                 "primary_connector", "panel_windows"):
+                 "primary_connector", "panel_windows",
+                 'item.get("minimized"), item.get("maximized"), item.get("fullscreen")',
+                 'state_label = Gtk.Label(label=" / ".join(state_names))',
+                 'state_description = ", ".join(state_names) if state_names else "Normal"'):
     if fragment not in source:
         raise SystemExit(f"Per-monitor taskbar filtering is missing: {fragment}")
 
