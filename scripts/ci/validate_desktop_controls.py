@@ -115,4 +115,14 @@ for fragment in ("workspace_group_outputs", 'data.get("groups", [])',
     if fragment not in source:
         raise SystemExit(f"Light Shell does not expose output-group scope: {fragment}")
 
+toplevel_client = (ROOT / "desktop/light-shell/light-toplevels.c").read_text(encoding="utf-8")
+for fragment in ("output_enter", "output_leave", "wl_output_interface", "wl_output_add_listener",
+                 "global_name", '"outputs"', "emit_all_windows", "wl_output_destroy"):
+    if fragment not in toplevel_client:
+        raise SystemExit(f"Per-monitor window output tracking is missing: {fragment}")
+for fragment in ('tuple(sorted(item.get("outputs", [])))', 'connector in item.get("outputs", [])',
+                 "primary_connector", "panel_windows"):
+    if fragment not in source:
+        raise SystemExit(f"Per-monitor taskbar filtering is missing: {fragment}")
+
 print("Light Shell window and workspace integration checks passed.")

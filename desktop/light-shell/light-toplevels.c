@@ -11,9 +11,14 @@
 #include "wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
 
 #define MAX_WINDOWS 256
+#define MAX_OUTPUTS 32
 #define ACTIVE_STATE 2u
 
+struct output_entry { struct wl_output *proxy; uint32_t global_name; char name[128]; bool used; };
+struct client_state;
 struct window_entry {
+    struct client_state *owner;
+    bool outputs[MAX_OUTPUTS];
     struct zwlr_foreign_toplevel_handle_v1 *handle;
     uint64_t id;
     char app_id[512];
@@ -26,6 +31,7 @@ struct client_state {
     struct zwlr_foreign_toplevel_manager_v1 *manager;
     struct wl_seat *seat;
     struct window_entry windows[MAX_WINDOWS];
+    struct output_entry outputs[MAX_OUTPUTS];
     uint64_t next_id;
     bool running;
 };
@@ -46,14 +52,30 @@ static void json_string(const char *value) {
     }
     putchar('"');
 }
-static void emit_window(const struct window_entry *w) {
+static struct output_entry *find_output(struct client_state *s, struct wl_output *proxy) {
+    for (size_t i = 0; i < MAX_OUTPUTS; ++i)
+        if (s->outputs[i].used && s->outputs[i].proxy == proxy) return &s->outputs[i];
+    return NULL;
+}
+static void emit_window(struct client_state *s, const struct window_entry *w) {
     printf("{\"event\":\"window\",\"id\":\"%llu\",\"app_id\":",
            (unsigned long long)w->id);
     json_string(w->app_id);
     fputs(",\"title\":", stdout);
     json_string(w->title);
-    printf(",\"active\":%s}\n", w->active ? "true" : "false");
+    fputs(",\"outputs\":[", stdout);
+    bool first = true;
+    for (size_t i = 0; i < MAX_OUTPUTS; ++i) {
+        if (!w->outputs[i] || !s->outputs[i].used) continue;
+        if (!first) putchar(',');
+        json_string(s->outputs[i].name); first = false;
+    }
+    printf("],\"active\":%s}\n", w->active ? "true" : "false");
     fflush(stdout);
+}
+static void emit_all_windows(struct client_state *s) {
+    for (size_t i = 0; i < MAX_WINDOWS; ++i)
+        if (s->windows[i].used) emit_window(s, &s->windows[i]);
 }
 static void window_title(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle,
                          const char *title) {
@@ -67,11 +89,15 @@ static void window_app_id(void *data, struct zwlr_foreign_toplevel_handle_v1 *ha
 }
 static void window_output_enter(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle,
                                 struct wl_output *output) {
-    (void)data; (void)handle; (void)output;
+    struct window_entry *w = data; struct output_entry *o = find_output(w->owner, output);
+    (void)handle;
+    if (o) { w->outputs[(size_t)(o - w->owner->outputs)] = true; emit_window(w->owner, w); }
 }
 static void window_output_leave(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle,
                                 struct wl_output *output) {
-    (void)data; (void)handle; (void)output;
+    struct window_entry *w = data; struct output_entry *o = find_output(w->owner, output);
+    (void)handle;
+    if (o) { w->outputs[(size_t)(o - w->owner->outputs)] = false; emit_window(w->owner, w); }
 }
 static void window_state(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle,
                          struct wl_array *states) {
@@ -82,7 +108,7 @@ static void window_state(void *data, struct zwlr_foreign_toplevel_handle_v1 *han
 }
 static void window_done(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle) {
     struct window_entry *w = data; (void)handle;
-    emit_window(w);
+    emit_window(w->owner, w);
 }
 static void window_closed(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle) {
     struct window_entry *w = data; (void)handle;
@@ -110,7 +136,7 @@ static void manager_toplevel(void *data, struct zwlr_foreign_toplevel_manager_v1
         if (!s->windows[i].used) { w = &s->windows[i]; break; }
     if (!w) { zwlr_foreign_toplevel_handle_v1_destroy(handle); return; }
     memset(w, 0, sizeof(*w));
-    w->used = true; w->handle = handle; w->id = ++s->next_id;
+    w->used = true; w->owner = s; w->handle = handle; w->id = ++s->next_id;
     if (zwlr_foreign_toplevel_handle_v1_add_listener(handle, &window_listener, w) < 0) {
         w->used = false; w->handle = NULL;
         zwlr_foreign_toplevel_handle_v1_destroy(handle);
@@ -124,12 +150,38 @@ static void manager_finished(void *data, struct zwlr_foreign_toplevel_manager_v1
 static const struct zwlr_foreign_toplevel_manager_v1_listener manager_listener = {
     .toplevel = manager_toplevel, .finished = manager_finished,
 };
+static void output_geometry(void *data, struct wl_output *output, int32_t x, int32_t y, int32_t pw, int32_t ph, int32_t subpixel, const char *make, const char *model, int32_t transform) {(void)data;(void)output;(void)x;(void)y;(void)pw;(void)ph;(void)subpixel;(void)make;(void)model;(void)transform;}
+static void output_mode(void *data, struct wl_output *output, uint32_t flags, int32_t width, int32_t height, int32_t refresh) {(void)data;(void)output;(void)flags;(void)width;(void)height;(void)refresh;}
+static void output_done(void *data, struct wl_output *output) {(void)data;(void)output;}
+static void output_scale(void *data, struct wl_output *output, int32_t factor) {(void)data;(void)output;(void)factor;}
+static void output_name(void *data, struct wl_output *output, const char *name) {
+    struct client_state *s = data; struct output_entry *o = find_output(s, output);
+    if (o && name && *name) { snprintf(o->name, sizeof(o->name), "%s", name); emit_all_windows(s); }
+}
+static void output_description(void *data, struct wl_output *output, const char *description) {(void)data;(void)output;(void)description;}
 static void registry_global(void *data, struct wl_registry *registry, uint32_t name,
                             const char *interface, uint32_t version) {
     struct client_state *s = data;
     if (strcmp(interface, wl_seat_interface.name) == 0 && !s->seat) {
         uint32_t v = version < 5 ? version : 5;
         s->seat = wl_registry_bind(registry, name, &wl_seat_interface, v);
+    } else if (strcmp(interface, wl_output_interface.name) == 0) {
+        struct output_entry *o = NULL;
+        for (size_t i = 0; i < MAX_OUTPUTS; ++i) if (!s->outputs[i].used) { o = &s->outputs[i]; break; }
+        if (o) {
+            memset(o, 0, sizeof(*o));
+            uint32_t v = version < 4 ? version : 4;
+            o->proxy = wl_registry_bind(registry, name, &wl_output_interface, v);
+            if (o->proxy) {
+                o->used = true; o->global_name = name;
+                snprintf(o->name, sizeof(o->name), "output-%u", name);
+                static const struct wl_output_listener listener = {
+                    .geometry = output_geometry, .mode = output_mode, .done = output_done,
+                    .scale = output_scale, .name = output_name, .description = output_description,
+                };
+                wl_output_add_listener(o->proxy, &listener, s);
+            }
+        }
     } else if (strcmp(interface, zwlr_foreign_toplevel_manager_v1_interface.name) == 0 && !s->manager) {
         uint32_t v = version < 3 ? version : 3;
         s->manager = wl_registry_bind(registry, name,
@@ -139,7 +191,15 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
     }
 }
 static void registry_remove(void *data, struct wl_registry *registry, uint32_t name) {
-    (void)data; (void)registry; (void)name;
+    struct client_state *s = data; (void)registry;
+    for (size_t i = 0; i < MAX_OUTPUTS; ++i) if (s->outputs[i].used && s->outputs[i].global_name == name) {
+        struct wl_output *proxy = s->outputs[i].proxy;
+        for (size_t j = 0; j < MAX_WINDOWS; ++j)
+            if (s->windows[j].used) s->windows[j].outputs[i] = false;
+        s->outputs[i].used = false; s->outputs[i].proxy = NULL;
+        if (proxy) wl_output_destroy(proxy);
+        emit_all_windows(s); break;
+    }
 }
 static const struct wl_registry_listener registry_listener = {
     .global = registry_global, .global_remove = registry_remove,
@@ -193,6 +253,8 @@ int main(void) {
     for (size_t i = 0; i < MAX_WINDOWS; ++i)
         if (s.windows[i].used && s.windows[i].handle)
             zwlr_foreign_toplevel_handle_v1_destroy(s.windows[i].handle);
+    for (size_t i = 0; i < MAX_OUTPUTS; ++i)
+        if (s.outputs[i].used && s.outputs[i].proxy) wl_output_destroy(s.outputs[i].proxy);
     if (s.manager) {
         zwlr_foreign_toplevel_manager_v1_stop(s.manager);
         zwlr_foreign_toplevel_manager_v1_destroy(s.manager);

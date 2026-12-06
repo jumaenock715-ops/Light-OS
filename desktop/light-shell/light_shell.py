@@ -716,7 +716,8 @@ class LightShell(Gtk.Application):
             ),
         )
         signature = tuple(
-            (item.get("id"), item.get("app_id"), item.get("title"), item.get("active"))
+            (item.get("id"), item.get("app_id"), item.get("title"), item.get("active"),
+             tuple(sorted(item.get("outputs", []))) if isinstance(item.get("outputs"), list) else ())
             for item in windows
         )
         if signature != self.window_signature:
@@ -725,17 +726,26 @@ class LightShell(Gtk.Application):
 
     def _set_window_buttons(self, windows: list[dict]) -> None:
         self.window_signature = tuple(
-            (item.get("id"), item.get("app_id"), item.get("title"), item.get("active"))
+            (item.get("id"), item.get("app_id"), item.get("title"), item.get("active"),
+             tuple(sorted(item.get("outputs", []))) if isinstance(item.get("outputs"), list) else ())
             for item in windows
         )
-        for record in self.panel_records.values():
+        primary_connector = next(iter(self.panel_records), None)
+        for connector, record in self.panel_records.items():
             box = record["window_box"]
+            # Windows spanning outputs appear on each associated panel.
+            # Until output membership arrives, show the window on the primary panel only.
+            panel_windows = [
+                item for item in windows
+                if connector in item.get("outputs", [])
+                or (not item.get("outputs") and connector == primary_connector)
+            ]
             child = box.get_first_child()
             while child is not None:
                 following = child.get_next_sibling()
                 box.remove(child)
                 child = following
-            for item in windows[:5]:
+            for item in panel_windows[:5]:
                 identity = str(item.get("id", ""))
                 title = item.get("title") or item.get("app_id") or "Untitled window"
                 label = title if len(title) <= 18 else title[:17] + "…"
