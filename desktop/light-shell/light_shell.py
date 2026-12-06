@@ -297,8 +297,30 @@ class LightShell(Gtk.Application):
                 self._build_launcher()
                 self._build_quick_settings()
                 self.panel_records[connector]["panel"].present()
+        self._sync_primary_panel_refs()
         self._refresh_workspaces()
         self._update_clock()
+
+    def _sync_primary_panel_refs(self) -> None:
+        """Keep legacy shell-wide actions attached to a live panel after hotplug."""
+        if not self.panel_records:
+            self.panel = self.launcher = self.quick = None
+            self.app_list = self.search = self.launch_status = None
+            self.wifi_button = self.clock_label = None
+            self.window_box = self.workspace_box = None
+            self.workspace_buttons = {}
+            return
+        record = next(iter(self.panel_records.values()))
+        self.panel = record["panel"]
+        self.launcher = record.get("launcher")
+        self.quick = record.get("quick")
+        self.app_list = record.get("app_list")
+        self.search = record.get("search")
+        self.launch_status = record.get("launch_status")
+        self.wifi_button = record.get("wifi_button")
+        self.clock_label = record["clock"]
+        self.window_box = record["window_box"]
+        self.workspace_buttons = record["workspace_buttons"]
 
     def _make_popover(self, parent: Gtk.Widget, css_class: str, width: int) -> Gtk.Popover:
         popover = Gtk.Popover()
