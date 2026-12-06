@@ -93,6 +93,7 @@ for fragment in ("workspace_group_outputs", 'data.get("groups", [])',
                  'record["launcher_anchor"]', 'record["quick_anchor"]',
                  '"launcher": popover', 'record["quick"], record["wifi_button"] = popover',
                  '"_toggle_record_popover"', '"_build_launcher"', '"_build_quick_settings"',
+                 '"_sync_primary_panel_refs"', 'def _sync_primary_panel_refs',
                  'record.get("launcher") is not None', 'record.get("quick") is not None'):
 
     if fragment not in source:
