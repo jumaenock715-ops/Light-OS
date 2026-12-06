@@ -61,6 +61,8 @@ class LightShell(Gtk.Application):
         self.launch_status = self.wifi_button = self.clock_label = None
         self.window_box = self.workspace_box = None
         self.workspace_buttons: dict[int, Gtk.Button] = {}
+        self.panel_records: dict[str, dict] = {}
+        self.monitor_model = None
         self.window_signature: tuple[tuple[str, str, bool], ...] = ()
         self.apps: list[Gio.AppInfo] = []
         self.recent_ids: list[str] = []
@@ -73,18 +75,31 @@ class LightShell(Gtk.Application):
         self._load_workspace_identities()
 
     def do_activate(self) -> None:
-        if self.panel is not None:
-            self.panel.present()
+        if self.panel_records:
+            for record in self.panel_records.values():
+                record["panel"].present()
             return
         if not LayerShell.is_supported():
             print("Light Shell requires Wayland wlr-layer-shell support.", file=sys.stderr)
             self.quit()
             return
         self._install_css()
-        self._build_panel()
+        display = Gdk.Display.get_default()
+        self.monitor_model = display.get_monitors() if display is not None else None
+        monitors = []
+        if self.monitor_model is not None:
+            monitors = [self.monitor_model.get_item(i) for i in range(self.monitor_model.get_n_items())]
+        if not monitors:
+            monitors = [None]
+        self._build_panel(monitors[0])
+        for monitor in monitors[1:]:
+            self._build_additional_panel(monitor)
         self._build_launcher()
         self._build_quick_settings()
-        self.panel.present()
+        for record in self.panel_records.values():
+            record["panel"].present()
+        if self.monitor_model is not None:
+            self.monitor_model.connect("items-changed", self._monitors_changed)
         self._update_clock()
         GLib.timeout_add_seconds(15, self._update_clock)
         self._refresh_wifi()
@@ -123,12 +138,14 @@ class LightShell(Gtk.Application):
         LayerShell.set_layer(window, LayerShell.Layer.TOP)
         LayerShell.set_keyboard_mode(window, LayerShell.KeyboardMode.ON_DEMAND)
 
-    def _build_panel(self) -> None:
+    def _build_panel(self, monitor=None) -> None:
         self.panel = Gtk.ApplicationWindow(application=self)
         self.panel.set_title("Light Shell")
         self.panel.set_default_size(900, 68)
         self.panel.add_css_class("light-panel")
         self._layer_window(self.panel, "light-shell-panel")
+        if monitor is not None:
+            LayerShell.set_monitor(self.panel, monitor)
         for edge in (LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT, LayerShell.Edge.BOTTOM):
             LayerShell.set_anchor(self.panel, edge, True)
         LayerShell.set_exclusive_zone(self.panel, 72)
@@ -179,6 +196,103 @@ class LightShell(Gtk.Application):
         quick_button.set_tooltip_text("Quick Settings")
         quick_button.connect("clicked", lambda *_: self._toggle_popover(self.quick))
         surface.append(quick_button)
+        connector = monitor.get_connector() if monitor is not None else "default"
+        record = {
+            "panel": self.panel, "monitor": monitor, "connector": connector,
+            "workspace_buttons": self.workspace_buttons, "clock": self.clock_label,
+            "window_box": self.window_box,
+        }
+        self.panel_records[connector] = record
+        self.panel.set_data("light-panel-connector", connector)
+
+    def _build_additional_panel(self, monitor) -> None:
+        connector = monitor.get_connector() or f"monitor-{len(self.panel_records) + 1}"
+        if connector in self.panel_records:
+            return
+        panel = Gtk.ApplicationWindow(application=self)
+        panel.set_title(f"Light Shell — {connector}")
+        panel.set_default_size(900, 68)
+        panel.add_css_class("light-panel")
+        self._layer_window(panel, "light-shell-panel")
+        LayerShell.set_monitor(panel, monitor)
+        for edge in (LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT, LayerShell.Edge.BOTTOM):
+            LayerShell.set_anchor(panel, edge, True)
+        LayerShell.set_exclusive_zone(panel, 72)
+        surface = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        surface.add_css_class("panel-surface")
+        surface.set_margin_start(12)
+        surface.set_margin_end(12)
+        surface.set_margin_bottom(8)
+        panel.set_child(surface)
+
+        brand = Gtk.Button(label="◈")
+        brand.add_css_class("panel-button")
+        brand.set_tooltip_text(f"Light OS · {connector}")
+        brand.connect("clicked", lambda *_: self._toggle_popover(self.launcher))
+        surface.append(brand)
+        left_spacer = Gtk.Box()
+        left_spacer.set_hexpand(True)
+        surface.append(left_spacer)
+        launcher_button = Gtk.Button(label="●  Apps")
+        launcher_button.add_css_class("panel-button")
+        launcher_button.set_tooltip_text("Open application launcher")
+        launcher_button.connect("clicked", lambda *_: self._toggle_popover(self.launcher))
+        surface.append(launcher_button)
+
+        window_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        surface.append(window_box)
+        terminal_button = Gtk.Button(label="Terminal")
+        terminal_button.add_css_class("panel-button")
+        terminal_button.connect("clicked", self._launch_terminal)
+        surface.append(terminal_button)
+        workspace_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+        workspace_box.add_css_class("workspace-controls")
+        buttons = {}
+        for number in range(1, 5):
+            button = Gtk.Button(label=str(number))
+            button.add_css_class("panel-button")
+            button.set_tooltip_text(f"Switch to workspace {number}")
+            button.connect("clicked", self._switch_workspace, number)
+            buttons[number] = button
+            workspace_box.append(button)
+        surface.append(workspace_box)
+        right_spacer = Gtk.Box()
+        right_spacer.set_hexpand(True)
+        surface.append(right_spacer)
+        clock = Gtk.Label(label="")
+        clock.add_css_class("muted-label")
+        surface.append(clock)
+        quick_button = Gtk.Button(label="☷")
+        quick_button.add_css_class("panel-button")
+        quick_button.set_tooltip_text("Quick Settings")
+        quick_button.connect("clicked", lambda *_: self._toggle_popover(self.quick))
+        surface.append(quick_button)
+        self.panel_records[connector] = {
+            "panel": panel, "monitor": monitor, "connector": connector,
+            "workspace_buttons": buttons, "clock": clock, "window_box": window_box,
+        }
+
+    def _monitors_changed(self, model, position, removed, added) -> None:
+        present = {}
+        for index in range(model.get_n_items()):
+            monitor = model.get_item(index)
+            connector = monitor.get_connector() or f"monitor-{index + 1}"
+            present[connector] = monitor
+        for connector in list(self.panel_records):
+            if connector not in present:
+                record = self.panel_records.pop(connector)
+                record["panel"].close()
+        for connector, monitor in present.items():
+            if connector not in self.panel_records:
+                if not self.panel_records:
+                    self._build_panel(monitor)
+                    self._build_launcher()
+                    self._build_quick_settings()
+                else:
+                    self._build_additional_panel(monitor)
+                self.panel_records[connector]["panel"].present()
+        self._refresh_workspaces()
+        self._update_clock()
 
     def _make_popover(self, parent: Gtk.Widget, css_class: str, width: int) -> Gtk.Popover:
         popover = Gtk.Popover()
@@ -395,7 +509,7 @@ class LightShell(Gtk.Application):
 
     def _refresh_workspaces(self) -> bool:
         """Track stable protocol IDs separately from visible workspace names."""
-        if not self.workspace_buttons:
+        if not self.panel_records:
             return True
         if not command_exists("light-workspaces"):
             return True
@@ -458,19 +572,27 @@ class LightShell(Gtk.Application):
 
         if identities_changed:
             self._save_workspace_identities()
-        if active not in self.workspace_buttons:
+        if active not in range(1, 5):
             return True
-        for number, button in self.workspace_buttons.items():
-            if number == active:
-                button.add_css_class("workspace-active")
-                outputs = self.workspace_group_outputs.get(
-                    getattr(self, "active_workspace_group", -1), ()
-                )
-                scope = ", ".join(outputs) if outputs else "compositor workspace group"
-                button.set_tooltip_text(f"Workspace {number} · Current · {scope}")
-            else:
-                button.remove_css_class("workspace-active")
-                button.set_tooltip_text(f"Switch to workspace {number}")
+        for connector, record in self.panel_records.items():
+            group_for_output = next(
+                (index for index, outputs in self.workspace_group_outputs.items()
+                 if connector in outputs), None
+            )
+            panel_active = active if group_for_output == getattr(self, "active_workspace_group", None) else 0
+            buttons = record["workspace_buttons"]
+            for number, button in buttons.items():
+                if number == panel_active:
+                    button.add_css_class("workspace-active")
+                    outputs = self.workspace_group_outputs.get(group_for_output, ())
+                    scope = ", ".join(outputs) if outputs else "compositor workspace group"
+                    button.set_tooltip_text(f"Workspace {number} · Active · {scope}")
+                else:
+                    button.remove_css_class("workspace-active")
+                    button.set_tooltip_text(
+                        f"Workspace {number} · {connector} group" if group_for_output is not None
+                        else f"Workspace {number} · output group unavailable"
+                    )
         return True
 
     def _refresh_windows(self) -> bool:
@@ -507,23 +629,23 @@ class LightShell(Gtk.Application):
         return True
 
     def _set_window_buttons(self, windows: list[tuple[str, str, bool]]) -> None:
-        if self.window_box is None:
-            return
-        child = self.window_box.get_first_child()
-        while child is not None:
-            following = child.get_next_sibling()
-            self.window_box.remove(child)
-            child = following
         self.window_signature = tuple(windows)
-        for app_id, title, active in windows[:5]:
-            label = title if len(title) <= 18 else title[:17] + "…"
-            button = Gtk.Button(label=label)
-            button.add_css_class("panel-button")
-            if active:
-                button.add_css_class("window-active")
-            button.set_tooltip_text(f"{title} · Active" if active else title)
-            button.connect("clicked", self._focus_window, app_id, title)
-            self.window_box.append(button)
+        for record in self.panel_records.values():
+            box = record["window_box"]
+            child = box.get_first_child()
+            while child is not None:
+                following = child.get_next_sibling()
+                box.remove(child)
+                child = following
+            for app_id, title, active in windows[:5]:
+                label = title if len(title) <= 18 else title[:17] + "…"
+                button = Gtk.Button(label=label)
+                button.add_css_class("panel-button")
+                if active:
+                    button.add_css_class("window-active")
+                button.set_tooltip_text(f"{title} · Active" if active else title)
+                button.connect("clicked", self._focus_window, app_id, title)
+                box.append(button)
 
     def _focus_window(self, _button: Gtk.Button, app_id: str, title: str) -> None:
         if not command_exists("wlrctl"):
@@ -604,8 +726,9 @@ class LightShell(Gtk.Application):
             self._show_status("Could not change volume. Check that PipeWire is running.")
 
     def _update_clock(self) -> bool:
-        if self.clock_label is not None:
-            self.clock_label.set_text(datetime.now().astimezone().strftime("%a  %H:%M"))
+        value = datetime.now().astimezone().strftime("%a  %H:%M")
+        for record in self.panel_records.values():
+            record["clock"].set_text(value)
         return True
 
 
