@@ -10,7 +10,6 @@
 #include <wayland-client.h>
 #include "wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
 
-#define MAX_WINDOWS 256
 #define MAX_OUTPUTS 32
 #define MAXIMIZED_STATE 0u
 #define MINIMIZED_STATE 1u
@@ -30,13 +29,13 @@ struct window_entry {
     bool minimized;
     bool maximized;
     bool fullscreen;
-    bool used;
+    struct window_entry *next;
 };
 struct client_state {
     struct wl_display *display;
     struct zwlr_foreign_toplevel_manager_v1 *manager;
     struct wl_seat *seat;
-    struct window_entry windows[MAX_WINDOWS];
+    struct window_entry *windows;
     struct output_entry outputs[MAX_OUTPUTS];
     uint64_t next_id;
     bool running;
@@ -80,8 +79,7 @@ static void emit_window(struct client_state *s, const struct window_entry *w) {
     fflush(stdout);
 }
 static void emit_all_windows(struct client_state *s) {
-    for (size_t i = 0; i < MAX_WINDOWS; ++i)
-        if (s->windows[i].used) emit_window(s, &s->windows[i]);
+    for (struct window_entry *w = s->windows; w; w = w->next) emit_window(s, w);
 }
 static void window_title(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle,
                          const char *title) {
@@ -125,9 +123,13 @@ static void window_closed(void *data, struct zwlr_foreign_toplevel_handle_v1 *ha
     struct window_entry *w = data; (void)handle;
     printf("{\"event\":\"closed\",\"id\":\"%llu\"}\n", (unsigned long long)w->id);
     fflush(stdout);
-    w->used = false;
+    struct client_state *s = w->owner;
+    struct window_entry **link = &s->windows;
+    while (*link && *link != w) link = &(*link)->next;
+    if (*link == w) *link = w->next;
     w->handle = NULL;
     zwlr_foreign_toplevel_handle_v1_destroy(handle);
+    free(w);
 }
 static void window_parent(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle,
                           struct zwlr_foreign_toplevel_handle_v1 *parent) {
@@ -142,15 +144,20 @@ static const struct zwlr_foreign_toplevel_handle_v1_listener window_listener = {
 static void manager_toplevel(void *data, struct zwlr_foreign_toplevel_manager_v1 *manager,
                              struct zwlr_foreign_toplevel_handle_v1 *handle) {
     struct client_state *s = data; (void)manager;
-    struct window_entry *w = NULL;
-    for (size_t i = 0; i < MAX_WINDOWS; ++i)
-        if (!s->windows[i].used) { w = &s->windows[i]; break; }
-    if (!w) { zwlr_foreign_toplevel_handle_v1_destroy(handle); return; }
-    memset(w, 0, sizeof(*w));
-    w->used = true; w->owner = s; w->handle = handle; w->id = ++s->next_id;
-    if (zwlr_foreign_toplevel_handle_v1_add_listener(handle, &window_listener, w) < 0) {
-        w->used = false; w->handle = NULL;
+    struct window_entry *w = calloc(1, sizeof(*w));
+    if (!w) {
+        fputs("Unable to allocate a window tracking record\\n", stderr);
         zwlr_foreign_toplevel_handle_v1_destroy(handle);
+        return;
+    }
+    w->owner = s; w->handle = handle; w->id = ++s->next_id;
+    w->next = s->windows;
+    s->windows = w;
+    if (zwlr_foreign_toplevel_handle_v1_add_listener(handle, &window_listener, w) < 0) {
+        s->windows = w->next;
+        w->handle = NULL;
+        zwlr_foreign_toplevel_handle_v1_destroy(handle);
+        free(w);
     }
 }
 static void manager_finished(void *data, struct zwlr_foreign_toplevel_manager_v1 *manager) {
@@ -205,8 +212,7 @@ static void registry_remove(void *data, struct wl_registry *registry, uint32_t n
     struct client_state *s = data; (void)registry;
     for (size_t i = 0; i < MAX_OUTPUTS; ++i) if (s->outputs[i].used && s->outputs[i].global_name == name) {
         struct wl_output *proxy = s->outputs[i].proxy;
-        for (size_t j = 0; j < MAX_WINDOWS; ++j)
-            if (s->windows[j].used) s->windows[j].outputs[i] = false;
+        for (struct window_entry *w = s->windows; w; w = w->next) w->outputs[i] = false;
         s->outputs[i].used = false; s->outputs[i].proxy = NULL;
         if (proxy) wl_output_destroy(proxy);
         emit_all_windows(s); break;
@@ -219,9 +225,8 @@ static void handle_command(struct client_state *s, const char *line) {
     char action[32] = {0};
     unsigned long long requested = 0;
     if (sscanf(line, "%31s %llu", action, &requested) != 2) return;
-    for (size_t i = 0; i < MAX_WINDOWS; ++i) {
-        struct window_entry *w = &s->windows[i];
-        if (!w->used || w->id != (uint64_t)requested || !w->handle) continue;
+    for (struct window_entry *w = s->windows; w; w = w->next) {
+        if (w->id != (uint64_t)requested || !w->handle) continue;
         if (strcmp(action, "focus") == 0 && s->seat)
             zwlr_foreign_toplevel_handle_v1_activate(w->handle, s->seat);
         else if (strcmp(action, "minimize") == 0)
@@ -273,9 +278,12 @@ int main(void) {
         }
         if (fds[1].revents & (POLLHUP | POLLERR)) break;
     }
-    for (size_t i = 0; i < MAX_WINDOWS; ++i)
-        if (s.windows[i].used && s.windows[i].handle)
-            zwlr_foreign_toplevel_handle_v1_destroy(s.windows[i].handle);
+    while (s.windows) {
+        struct window_entry *w = s.windows;
+        s.windows = w->next;
+        if (w->handle) zwlr_foreign_toplevel_handle_v1_destroy(w->handle);
+        free(w);
+    }
     for (size_t i = 0; i < MAX_OUTPUTS; ++i)
         if (s.outputs[i].used && s.outputs[i].proxy) wl_output_destroy(s.outputs[i].proxy);
     if (s.manager) {

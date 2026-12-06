@@ -82,7 +82,7 @@ for fragment in ("_start_window_tracker", "light-toplevels", "self.windows: dict
 if '["wlrctl", "toplevel"' in source:
     raise SystemExit("Light Shell must not use wlrctl title/app_id matching for window focus")
 toplevel_client = (ROOT / "desktop/light-shell/light-toplevels.c").read_text(encoding="utf-8")
-for fragment in ("zwlr_foreign_toplevel_manager_v1_interface", "next_id",
+for fragment in ("zwlr_foreign_toplevel_manager_v1_interface", "next_id", "struct window_entry *windows;", "calloc(1, sizeof(*w))", "w->next = s->windows", "while (s.windows)", "free(w)",
                  "w->id = ++s->next_id",
                  "zwlr_foreign_toplevel_handle_v1_activate(w->handle, s->seat)",
                  "window_closed", "window_done", "ACTIVE_STATE", "MINIMIZED_STATE", "MAXIMIZED_STATE", "FULLSCREEN_STATE", "set_minimized", "unset_minimized", "set_maximized", "unset_maximized", "unset_fullscreen", "close"):
