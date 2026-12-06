@@ -531,7 +531,7 @@ class LightShell(Gtk.Application):
         except (json.JSONDecodeError, AttributeError):
             return True
 
-        active = 0
+        active_by_group: dict[int, int] = {}
         self.active_workspace_group = None
         identities_changed = False
         for workspace in workspaces:
@@ -565,21 +565,18 @@ class LightShell(Gtk.Application):
                 # session-local numeric-name fallback.
                 slot = name_slot
             group_index = workspace.get("group")
-            if workspace.get("active") is True:
-                active = slot
-                if isinstance(group_index, int):
-                    self.active_workspace_group = group_index
+            if workspace.get("active") is True and isinstance(group_index, int):
+                active_by_group[group_index] = slot
+                self.active_workspace_group = group_index
 
         if identities_changed:
             self._save_workspace_identities()
-        if active not in range(1, 5):
-            return True
         for connector, record in self.panel_records.items():
             group_for_output = next(
                 (index for index, outputs in self.workspace_group_outputs.items()
                  if connector in outputs), None
             )
-            panel_active = active if group_for_output == getattr(self, "active_workspace_group", None) else 0
+            panel_active = active_by_group.get(group_for_output, 0)
             buttons = record["workspace_buttons"]
             for number, button in buttons.items():
                 if number == panel_active:
