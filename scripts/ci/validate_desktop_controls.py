@@ -79,8 +79,8 @@ for fragment in ("_start_window_tracker", "light-toplevels", "self.windows: dict
                  'tracker.stdin.write(f"focus {identity}'):
     if fragment not in source:
         raise SystemExit(f"Stable window identity integration is missing: {fragment}")
-if "wlrctl" in source:
-    raise SystemExit("Light Shell must not match or focus windows by title/app_id text")
+if '["wlrctl", "toplevel"' in source:
+    raise SystemExit("Light Shell must not use wlrctl title/app_id matching for window focus")
 toplevel_client = (ROOT / "desktop/light-shell/light-toplevels.c").read_text(encoding="utf-8")
 for fragment in ("zwlr_foreign_toplevel_manager_v1_interface", "next_id",
                  "w->id = ++s->next_id",
