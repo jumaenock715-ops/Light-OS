@@ -89,7 +89,7 @@ for fragment in ("workspace_group_outputs", 'data.get("groups", [])',
                  'group.get("outputs", [])', "self.active_workspace_group",
                  "self.panel_records", "def _build_additional_panel",
                  "def _monitors_changed", "LayerShell.set_monitor",
-                 "group_for_output", '"workspace_buttons"'):
+                 "group_for_output", "active_by_group", '"workspace_buttons"'):
 
     if fragment not in source:
         raise SystemExit(f"Light Shell does not expose output-group scope: {fragment}")
