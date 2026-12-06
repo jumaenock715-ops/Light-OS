@@ -46,12 +46,30 @@ def command_exists(name: str) -> bool:
     return shutil.which(name) is not None
 
 
-def run_command(argv: list[str], timeout: float = 4) -> tuple[bool, str]:
+def run_command(argv: list[str], callback, timeout: float = 4) -> None:
+    """Run a host command without blocking GTK's main loop."""
     try:
-        result = subprocess.run(argv, check=True, text=True, capture_output=True, timeout=timeout)
-        return True, result.stdout.strip()
-    except (OSError, subprocess.SubprocessError) as exc:
-        return False, str(getattr(exc, "stderr", None) or exc).strip()
+        process = subprocess.Popen(argv, text=True, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, start_new_session=True)
+    except OSError as exc:
+        callback(False, str(exc))
+        return
+    deadline = GLib.get_monotonic_time() + int(timeout * 1_000_000)
+
+    def poll_process() -> bool:
+        if process.poll() is None and GLib.get_monotonic_time() >= deadline:
+            process.kill()
+        if process.poll() is None:
+            return GLib.SOURCE_CONTINUE
+        stdout, stderr = process.communicate()
+        if process.returncode == 0:
+            callback(True, stdout.strip())
+        else:
+            callback(False, (stderr or stdout).strip() or
+                     f"Command exited with status {process.returncode}")
+        return GLib.SOURCE_REMOVE
+
+    GLib.timeout_add(50, poll_process)
 
 
 class LightShell(Gtk.Application):
@@ -70,6 +88,8 @@ class LightShell(Gtk.Application):
         self.window_tracker_buffer = ""
         self.window_tracker_retry_source = None
         self.window_tracker_retry_attempt = 0
+        self.workspace_refresh_pending = False
+        self.wifi_refresh_pending = False
         self.apps: list[Gio.AppInfo] = []
         self.recent_ids: list[str] = []
         self.view_mode = "apps"
@@ -302,6 +322,11 @@ class LightShell(Gtk.Application):
         for connector in list(self.panel_records):
             if connector not in present:
                 record = self.panel_records.pop(connector)
+                for name in ("launcher", "quick"):
+                    popover = record.get(name)
+                    if popover is not None:
+                        popover.popdown()
+                        popover.unparent()
                 record["panel"].close()
         for connector, monitor in present.items():
             if connector not in self.panel_records:
@@ -518,10 +543,13 @@ class LightShell(Gtk.Application):
             record["launch_status"].set_text(f"Could not start application: {exc.message}")
 
     def _launch_terminal(self, *_args) -> None:
-        if command_exists("foot"):
-            subprocess.Popen(["foot"], start_new_session=True)
-        else:
+        if not command_exists("foot"):
             self._show_status("Terminal is not installed in this build.")
+            return
+        try:
+            Gio.Subprocess.new(["foot"], Gio.SubprocessFlags.NONE)
+        except GLib.Error as exc:
+            self._show_status(f"Could not start terminal: {exc.message}")
 
     def _show_status(self, message: str) -> None:
         if self.launch_status is not None:
@@ -535,9 +563,12 @@ class LightShell(Gtk.Application):
         if not command_exists("wtype"):
             self._show_status("Workspace buttons require wtype; use Super+1–4 meanwhile.")
             return
-        ok, error = run_command(["wtype", "-M", "logo", "-k", str(number), "-m", "logo"])
-        if not ok:
-            self._show_status(f"Could not switch to workspace {number}: {error}")
+        run_command(
+            ["wtype", "-M", "logo", "-k", str(number), "-m", "logo"],
+            lambda ok, error: None if ok else self._show_status(
+                f"Could not switch to workspace {number}: {error}"
+            ),
+        )
 
     def _load_workspace_identities(self) -> None:
         """Load workspace identity keys to stable panel-slot assignments."""
@@ -568,28 +599,30 @@ class LightShell(Gtk.Application):
             print(f"Could not save Light OS workspace identities: {exc}", file=sys.stderr)
 
     def _refresh_workspaces(self) -> bool:
-        """Track stable protocol IDs separately from visible workspace names."""
-        if not self.panel_records:
+        """Refresh compositor workspace state without blocking GTK."""
+        if not self.panel_records or self.workspace_refresh_pending or not command_exists("light-workspaces"):
             return True
-        if not command_exists("light-workspaces"):
-            return True
-        ok, output = run_command(["light-workspaces"])
-        if not ok:
-            # Keep the last known state during a transient compositor error.
-            return True
+        self.workspace_refresh_pending = True
+        def completed(ok: bool, output: str) -> None:
+            self.workspace_refresh_pending = False
+            if ok:
+                self._apply_workspace_data(output)
+        run_command(["light-workspaces"], completed)
+        return True
+
+    def _apply_workspace_data(self, output: str) -> None:
         try:
             data = json.loads(output)
-            workspaces = data.get("workspaces", [])
-            groups = data.get("groups", [])
+            workspaces, groups = data.get("workspaces", []), data.get("groups", [])
             if not isinstance(workspaces, list) or not isinstance(groups, list):
-                return True
+                return
             self.workspace_group_outputs = {
                 index: tuple(name for name in group.get("outputs", []) if isinstance(name, str))
                 for index, group in enumerate(groups)
                 if isinstance(group, dict) and isinstance(group.get("outputs", []), list)
             }
         except (json.JSONDecodeError, AttributeError):
-            return True
+            return
 
         active_by_group: dict[int, int] = {}
         self.active_workspace_group = None
@@ -650,7 +683,6 @@ class LightShell(Gtk.Application):
                         f"Workspace {number} · {connector} group" if group_for_output is not None
                         else f"Workspace {number} · output group unavailable"
                     )
-        return True
 
     def do_shutdown(self) -> None:
         tracker = self.window_tracker
@@ -758,7 +790,7 @@ class LightShell(Gtk.Application):
             ),
         )
         signature = tuple(
-            (item.get("id"), item.get("app_id"), item.get("title"), item.get("active"),
+            (item.get("id"), item.get("app_id"), item.get("active"),
              item.get("minimized"), item.get("maximized"), item.get("fullscreen"),
              tuple(sorted(item.get("outputs", []))) if isinstance(item.get("outputs"), list) else ())
             for item in windows
@@ -769,7 +801,7 @@ class LightShell(Gtk.Application):
 
     def _set_window_buttons(self, windows: list[dict]) -> None:
         self.window_signature = tuple(
-            (item.get("id"), item.get("app_id"), item.get("title"), item.get("active"),
+            (item.get("id"), item.get("app_id"), item.get("active"),
              item.get("minimized"), item.get("maximized"), item.get("fullscreen"),
              tuple(sorted(item.get("outputs", []))) if isinstance(item.get("outputs"), list) else ())
             for item in windows
@@ -900,8 +932,7 @@ class LightShell(Gtk.Application):
                 self.quick, self.wifi_button = popover, wifi_button
 
     def _refresh_wifi(self) -> bool:
-        buttons = [record["wifi_button"] for record in self.panel_records.values()
-                   if record.get("wifi_button") is not None]
+        buttons = [r["wifi_button"] for r in self.panel_records.values() if r.get("wifi_button") is not None]
         if not buttons:
             return True
         if not command_exists("nmcli"):
@@ -909,37 +940,48 @@ class LightShell(Gtk.Application):
                 button.set_label("Wi-Fi unavailable: nmcli missing")
                 button.set_sensitive(False)
             return True
-        ok, output = run_command(["nmcli", "-t", "-f", "WIFI", "general"])
-        if not ok:
-            for button in buttons:
-                button.set_label("Wi-Fi status unavailable")
-                button.set_sensitive(False)
+        if self.wifi_refresh_pending:
             return True
-        enabled = output.strip().upper() == "ENABLED"
-        for button in buttons:
-            button.set_label(f"Wi-Fi   {'On' if enabled else 'Off'}  ·  Tap to toggle")
-            button.set_sensitive(True)
+        self.wifi_refresh_pending = True
+        def completed(ok: bool, output: str) -> None:
+            self.wifi_refresh_pending = False
+            current = [r["wifi_button"] for r in self.panel_records.values() if r.get("wifi_button") is not None]
+            if not ok:
+                for button in current:
+                    button.set_label("Wi-Fi status unavailable")
+                    button.set_sensitive(False)
+                return
+            enabled = output.strip().upper() == "ENABLED"
+            for button in current:
+                button.set_label(f"Wi-Fi   {'On' if enabled else 'Off'}  ·  Tap to toggle")
+                button.set_sensitive(True)
+        run_command(["nmcli", "-t", "-f", "WIFI", "general"], completed)
         return True
 
     def _toggle_wifi(self, *_args) -> None:
-        ok, state = run_command(["nmcli", "-t", "-f", "WIFI", "general"])
-        if not ok:
-            self._show_status("NetworkManager did not return Wi-Fi state.")
-            return
-        target = "off" if state.upper() == "ENABLED" else "on"
-        ok, _ = run_command(["nmcli", "radio", "wifi", target])
-        if not ok:
-            self._show_status("Could not change Wi-Fi. Check authorization and NetworkManager.")
-        self._refresh_wifi()
+        def state_received(ok: bool, state: str) -> None:
+            if not ok:
+                self._show_status("NetworkManager did not return Wi-Fi state.")
+                return
+            target = "off" if state.upper() == "ENABLED" else "on"
+            def changed(change_ok: bool, _output: str) -> None:
+                if not change_ok:
+                    self._show_status("Could not change Wi-Fi. Check authorization and NetworkManager.")
+                self._refresh_wifi()
+            run_command(["nmcli", "radio", "wifi", target], changed)
+        run_command(["nmcli", "-t", "-f", "WIFI", "general"], state_received)
 
     def _change_volume(self, _button: Gtk.Button, direction: str) -> None:
         if not command_exists("wpctl"):
             self._show_status("Volume unavailable: wpctl is not installed.")
             return
         delta = "5%+" if direction == "up" else "5%-"
-        ok, _ = run_command(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", delta])
-        if not ok:
-            self._show_status("Could not change volume. Check that PipeWire is running.")
+        run_command(
+            ["wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", delta],
+            lambda ok, _output: None if ok else self._show_status(
+                "Could not change volume. Check that PipeWire is running."
+            ),
+        )
 
     def _update_clock(self) -> bool:
         value = datetime.now().astimezone().strftime("%a  %H:%M")

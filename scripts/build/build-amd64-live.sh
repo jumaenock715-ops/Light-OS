@@ -44,7 +44,7 @@ cc -std=c11 -O2 -Wall -Wextra -Wno-unused-parameter \
 # unique window identities and focus targets; title/app-id changes cannot retarget it.
 TOPLEVEL_XML="${ROOT_DIR}/desktop/light-shell/protocols/wlr-foreign-toplevel-management-unstable-v1.xml"
 if [[ ! -r "${TOPLEVEL_XML}" ]]; then
-    printf 'Missing foreign-toplevel protocol XML: %s\\n' "${TOPLEVEL_XML}" >&2
+    printf 'Missing foreign-toplevel protocol XML: %s\n' "${TOPLEVEL_XML}" >&2
     exit 1
 fi
 wayland-scanner client-header "${TOPLEVEL_XML}" "${GENERATED_DIR}/wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"

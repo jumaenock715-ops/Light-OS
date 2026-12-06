@@ -146,7 +146,7 @@ static void manager_toplevel(void *data, struct zwlr_foreign_toplevel_manager_v1
     struct client_state *s = data; (void)manager;
     struct window_entry *w = calloc(1, sizeof(*w));
     if (!w) {
-        fputs("Unable to allocate a window tracking record\\n", stderr);
+        fputs("Unable to allocate a window tracking record\n", stderr);
         zwlr_foreign_toplevel_handle_v1_destroy(handle);
         return;
     }

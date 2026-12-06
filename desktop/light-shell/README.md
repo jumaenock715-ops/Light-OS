@@ -53,3 +53,6 @@ To run only the shell inside an existing compatible Wayland session:
 
     python3 -m py_compile desktop/light-shell/light_shell.py
     light-workspaces
+
+
+Light Shell runs host utility commands asynchronously so workspace, Wi-Fi, and volume operations do not block the GTK event loop. Volume adjustments are capped at the normal 100% level. Window title-only changes do not trigger a full taskbar widget rebuild.
