@@ -72,7 +72,7 @@ for number in range(1, 5):
 if "GLib.timeout_add_seconds(10, self._refresh_wifi)" not in source:
     raise SystemExit("Light Shell does not periodically refresh Wi-Fi state")
 
-for fragment in ("_start_window_tracker", "light-toplevels", "self.windows: dict[str, dict]",
+for fragment in ("_start_window_tracker", "_schedule_window_tracker_retry", "_retry_window_tracker", "window_tracker_retry_attempt", "window_tracker_retry_source", "GLib.timeout_add_seconds(", "self.windows: dict[str, dict]",
                  "self.windows[identity] = event", "self.windows.pop(identity, None)",
                  "def _on_window_tracker_io", "def _render_window_buttons",
                  "button.connect(\"clicked\", self._focus_window, identity)",

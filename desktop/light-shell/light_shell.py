@@ -68,6 +68,8 @@ class LightShell(Gtk.Application):
         self.window_tracker = None
         self.window_tracker_watch = None
         self.window_tracker_buffer = ""
+        self.window_tracker_retry_source = None
+        self.window_tracker_retry_attempt = 0
         self.apps: list[Gio.AppInfo] = []
         self.recent_ids: list[str] = []
         self.view_mode = "apps"
@@ -664,24 +666,44 @@ class LightShell(Gtk.Application):
         super().do_shutdown()
 
     def _start_window_tracker(self) -> None:
-        """Start the persistent foreign-toplevel client; protocol handles identify windows."""
+        """Start or schedule recovery of the persistent foreign-toplevel client."""
+        if self.window_tracker is not None and self.window_tracker.poll() is None:
+            return
         helper = shutil.which("light-toplevels")
         if helper is None:
-            self._show_status("Window tracking unavailable: light-toplevels is not installed.")
+            self._schedule_window_tracker_retry()
             return
         try:
             self.window_tracker = subprocess.Popen(
                 [helper], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, text=True, bufsize=1,
             )
+            self.window_tracker_buffer = ""
             self.window_tracker_watch = GLib.io_add_watch(
                 self.window_tracker.stdout.fileno(),
                 GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR,
                 self._on_window_tracker_io,
             )
+            self.window_tracker_retry_attempt = 0
         except OSError as exc:
             self.window_tracker = None
             self._show_status(f"Could not start window tracker: {exc}")
+            self._schedule_window_tracker_retry()
+
+    def _schedule_window_tracker_retry(self) -> None:
+        """Retry with bounded backoff; never create parallel tracker processes."""
+        if self.window_tracker_retry_source is not None:
+            return
+        delay = min(2 ** min(self.window_tracker_retry_attempt, 5), 30)
+        self.window_tracker_retry_attempt += 1
+        self.window_tracker_retry_source = GLib.timeout_add_seconds(
+            delay, self._retry_window_tracker
+        )
+
+    def _retry_window_tracker(self) -> bool:
+        self.window_tracker_retry_source = None
+        self._start_window_tracker()
+        return GLib.SOURCE_REMOVE
 
     def _on_window_tracker_io(self, fd: int, condition: GLib.IOCondition) -> bool:
         if condition & GLib.IO_IN:
@@ -707,10 +729,18 @@ class LightShell(Gtk.Application):
                     self._show_status("That window has already closed or is no longer controllable.")
                 self._render_window_buttons()
         if condition & (GLib.IO_HUP | GLib.IO_ERR):
+            tracker = self.window_tracker
             self.window_tracker = None
             self.window_tracker_watch = None
+            if tracker is not None:
+                for stream in (tracker.stdin, tracker.stdout):
+                    if stream is not None:
+                        stream.close()
+            self.window_tracker_buffer = ""
             self.windows.clear()
+            self.window_signature = ()
             self._render_window_buttons()
+            self._schedule_window_tracker_retry()
             return False
         return True
 
