@@ -225,6 +225,7 @@ class LightShell(Gtk.Application):
         surface.set_margin_end(12)
         surface.set_margin_bottom(8)
         panel.set_child(surface)
+        record = {"connector": connector}
 
         brand = Gtk.Button(label="◈")
         brand.add_css_class("panel-button")
@@ -268,11 +269,12 @@ class LightShell(Gtk.Application):
         quick_button.set_tooltip_text("Quick Settings")
         quick_button.connect("clicked", lambda *_: self._toggle_popover(self.quick))
         surface.append(quick_button)
-        self.panel_records[connector] = {
+        record.update({
             "panel": panel, "monitor": monitor, "connector": connector,
             "workspace_buttons": buttons, "clock": clock, "window_box": window_box,
             "launcher_anchor": launcher_button, "quick_anchor": quick_button,
-        }
+        })
+        self.panel_records[connector] = record
 
     def _monitors_changed(self, model, position, removed, added) -> None:
         present = {}
@@ -292,6 +294,8 @@ class LightShell(Gtk.Application):
                     self._build_quick_settings()
                 else:
                     self._build_additional_panel(monitor)
+                self._build_launcher()
+                self._build_quick_settings()
                 self.panel_records[connector]["panel"].present()
         self._refresh_workspaces()
         self._update_clock()
@@ -319,6 +323,8 @@ class LightShell(Gtk.Application):
     def _build_launcher(self) -> None:
         """Create a launcher popover anchored to every monitor's own panel."""
         for record in self.panel_records.values():
+            if record.get("launcher") is not None:
+                continue
             popover = self._make_popover(record["launcher_anchor"], "launcher-popover", 440)
             root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
             title = Gtk.Label(label="Light OS")
@@ -673,6 +679,8 @@ class LightShell(Gtk.Application):
     def _build_quick_settings(self) -> None:
         """Create a monitor-local Quick Settings surface for every panel."""
         for record in self.panel_records.values():
+            if record.get("quick") is not None:
+                continue
             popover = self._make_popover(record["quick_anchor"], "quick-popover", 340)
             root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
             title = Gtk.Label(label="Quick Settings · " + record["connector"])
