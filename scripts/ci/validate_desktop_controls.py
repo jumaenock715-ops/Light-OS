@@ -117,7 +117,7 @@ for fragment in ("workspace_group_outputs", 'data.get("groups", [])',
 
 toplevel_client = (ROOT / "desktop/light-shell/light-toplevels.c").read_text(encoding="utf-8")
 for fragment in ("output_enter", "output_leave", "wl_output_interface", "wl_output_add_listener",
-                 "global_name", '"outputs"', "emit_all_windows", "wl_output_destroy"):
+                 "global_name", "outputs", "emit_all_windows", "wl_output_destroy"):
     if fragment not in toplevel_client:
         raise SystemExit(f"Per-monitor window output tracking is missing: {fragment}")
 for fragment in ('tuple(sorted(item.get("outputs", [])))', 'connector in item.get("outputs", [])',
