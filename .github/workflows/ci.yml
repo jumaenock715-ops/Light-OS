@@ -32,6 +32,10 @@ jobs:
             wayland-scanner client-header /usr/share/wayland-protocols/staging/ext-workspace/ext-workspace-v1.xml /tmp/light-workspaces/ext-workspace-v1-client-protocol.h
             wayland-scanner private-code /usr/share/wayland-protocols/staging/ext-workspace/ext-workspace-v1.xml /tmp/light-workspaces/ext-workspace-v1-protocol.c
             cc -std=c11 -Wall -Wextra -Wno-unused-parameter -I/tmp/light-workspaces desktop/light-shell/light-workspaces.c /tmp/light-workspaces/ext-workspace-v1-protocol.c -lwayland-client -o /tmp/light-workspaces/light-workspaces
+            mkdir -p /tmp/light-toplevels
+            wayland-scanner client-header desktop/light-shell/protocols/wlr-foreign-toplevel-management-unstable-v1.xml /tmp/light-toplevels/wlr-foreign-toplevel-management-unstable-v1-client-protocol.h
+            wayland-scanner private-code desktop/light-shell/protocols/wlr-foreign-toplevel-management-unstable-v1.xml /tmp/light-toplevels/wlr-foreign-toplevel-management-unstable-v1-protocol.c
+            cc -std=c11 -Wall -Wextra -Wno-unused-parameter -I/tmp/light-toplevels desktop/light-shell/light-toplevels.c /tmp/light-toplevels/wlr-foreign-toplevel-management-unstable-v1-protocol.c -lwayland-client -o /tmp/light-toplevels/light-toplevels
           '
       - name: Syntax-check session scripts
         run: sh -n desktop/session/light-session desktop/session/light-shell desktop/labwc/autostart

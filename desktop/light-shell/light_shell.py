@@ -63,7 +63,11 @@ class LightShell(Gtk.Application):
         self.workspace_buttons: dict[int, Gtk.Button] = {}
         self.panel_records: dict[str, dict] = {}
         self.monitor_model = None
-        self.window_signature: tuple[tuple[str, str, bool], ...] = ()
+        self.window_signature: tuple = ()
+        self.windows: dict[str, dict] = {}
+        self.window_tracker = None
+        self.window_tracker_watch = None
+        self.window_tracker_buffer = ""
         self.apps: list[Gio.AppInfo] = []
         self.recent_ids: list[str] = []
         self.view_mode = "apps"
@@ -104,8 +108,7 @@ class LightShell(Gtk.Application):
         GLib.timeout_add_seconds(15, self._update_clock)
         self._refresh_wifi()
         GLib.timeout_add_seconds(10, self._refresh_wifi)
-        self._refresh_windows()
-        GLib.timeout_add_seconds(2, self._refresh_windows)
+        self._start_window_tracker()
         self._refresh_workspaces()
         GLib.timeout_add_seconds(2, self._refresh_workspaces)
         # CI uses the same production widgets and app discovery, but opens the
@@ -635,41 +638,96 @@ class LightShell(Gtk.Application):
                     )
         return True
 
-    def _refresh_windows(self) -> bool:
-        if self.window_box is None:
-            return True
-        if not command_exists("wlrctl"):
-            self._set_window_buttons([])
-            return True
-        ok, output = run_command(["wlrctl", "toplevel", "list"])
-        if not ok:
-            # Keep the last valid list during transient compositor/protocol errors.
-            return True
-        windows: list[tuple[str, str, bool]] = []
-        for line in output.splitlines():
-            app_id, separator, title = line.partition(": ")
-            if not separator:
-                continue
-            app_id = app_id.strip()
-            title = title.strip()
-            if not title:
-                continue
-            match = [f"title:{title}"]
-            if app_id:
-                match.insert(0, f"app_id:{app_id}")
-            active, _ = run_command(
-                ["wlrctl", "toplevel", "find", *match, "state:active"],
-                timeout=1,
+    def do_shutdown(self) -> None:
+        tracker = self.window_tracker
+        self.window_tracker = None
+        if tracker is not None and tracker.poll() is None:
+            try:
+                if tracker.stdin is not None:
+                    tracker.stdin.close()
+                tracker.terminate()
+                tracker.wait(timeout=2)
+            except (OSError, subprocess.SubprocessError):
+                tracker.kill()
+        super().do_shutdown()
+
+    def _start_window_tracker(self) -> None:
+        """Start the persistent foreign-toplevel client; protocol handles identify windows."""
+        helper = shutil.which("light-toplevels")
+        if helper is None:
+            self._show_status("Window tracking unavailable: light-toplevels is not installed.")
+            return
+        try:
+            self.window_tracker = subprocess.Popen(
+                [helper], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, text=True, bufsize=1,
             )
-            windows.append((app_id, title, active))
-        signature = tuple(windows)
+            self.window_tracker_watch = GLib.io_add_watch(
+                self.window_tracker.stdout.fileno(),
+                GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR,
+                self._on_window_tracker_io,
+            )
+        except OSError as exc:
+            self.window_tracker = None
+            self._show_status(f"Could not start window tracker: {exc}")
+
+    def _on_window_tracker_io(self, fd: int, condition: GLib.IOCondition) -> bool:
+        if condition & GLib.IO_IN:
+            try:
+                chunk = os.read(fd, 65536).decode("utf-8", errors="replace")
+            except OSError:
+                chunk = ""
+            self.window_tracker_buffer += chunk
+            while "\n" in self.window_tracker_buffer:
+                line, self.window_tracker_buffer = self.window_tracker_buffer.split("\n", 1)
+                if not line:
+                    continue
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                identity = str(event.get("id", ""))
+                if event.get("event") == "window" and identity:
+                    self.windows[identity] = event
+                elif event.get("event") == "closed" and identity:
+                    self.windows.pop(identity, None)
+                elif event.get("event") == "focus_error":
+                    self._show_status("That window has already closed.")
+                self._render_window_buttons()
+        if condition & (GLib.IO_HUP | GLib.IO_ERR):
+            self.window_tracker = None
+            self.window_tracker_watch = None
+            self.windows.clear()
+            self._render_window_buttons()
+            return False
+        return True
+
+    def _refresh_windows(self) -> bool:
+        self._render_window_buttons()
+        return True
+
+    def _render_window_buttons(self) -> None:
+        windows = sorted(
+            self.windows.values(),
+            key=lambda item: (
+                not bool(item.get("active")),
+                (item.get("title") or "").casefold(),
+                item.get("id", ""),
+            ),
+        )
+        signature = tuple(
+            (item.get("id"), item.get("app_id"), item.get("title"), item.get("active"))
+            for item in windows
+        )
         if signature != self.window_signature:
             self.window_signature = signature
             self._set_window_buttons(windows)
-        return True
 
-    def _set_window_buttons(self, windows: list[tuple[str, str, bool]]) -> None:
-        self.window_signature = tuple(windows)
+    def _set_window_buttons(self, windows: list[dict]) -> None:
+        self.window_signature = tuple(
+            (item.get("id"), item.get("app_id"), item.get("title"), item.get("active"))
+            for item in windows
+        )
         for record in self.panel_records.values():
             box = record["window_box"]
             child = box.get_first_child()
@@ -677,26 +735,30 @@ class LightShell(Gtk.Application):
                 following = child.get_next_sibling()
                 box.remove(child)
                 child = following
-            for app_id, title, active in windows[:5]:
+            for item in windows[:5]:
+                identity = str(item.get("id", ""))
+                title = item.get("title") or item.get("app_id") or "Untitled window"
                 label = title if len(title) <= 18 else title[:17] + "…"
                 button = Gtk.Button(label=label)
                 button.add_css_class("panel-button")
-                if active:
+                if item.get("active"):
                     button.add_css_class("window-active")
-                button.set_tooltip_text(f"{title} · Active" if active else title)
-                button.connect("clicked", self._focus_window, app_id, title)
+                button.set_tooltip_text(
+                    f"{title} · {item.get('app_id', '')} · Window {identity}"
+                )
+                button.connect("clicked", self._focus_window, identity)
                 box.append(button)
 
-    def _focus_window(self, _button: Gtk.Button, app_id: str, title: str) -> None:
-        if not command_exists("wlrctl"):
-            self._show_status("Window switching unavailable: wlrctl is not installed.")
+    def _focus_window(self, _button: Gtk.Button, identity: str) -> None:
+        tracker = self.window_tracker
+        if tracker is None or tracker.poll() is not None or tracker.stdin is None:
+            self._show_status("Window switching unavailable: compositor tracker is not running.")
             return
-        match = [f"title:{title}"]
-        if app_id:
-            match.insert(0, f"app_id:{app_id}")
-        ok, error = run_command(["wlrctl", "toplevel", "focus", *match])
-        if not ok:
-            self._show_status(f"Could not focus {title}: {error}")
+        try:
+            tracker.stdin.write(f"focus {identity}\n")
+            tracker.stdin.flush()
+        except (BrokenPipeError, OSError) as exc:
+            self._show_status(f"Could not focus window {identity}: {exc}")
 
     def _build_quick_settings(self) -> None:
         """Create a monitor-local Quick Settings surface for every panel."""

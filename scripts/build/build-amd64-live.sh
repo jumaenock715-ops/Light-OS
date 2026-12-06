@@ -40,6 +40,20 @@ cc -std=c11 -O2 -Wall -Wextra -Wno-unused-parameter \
     "${GENERATED_DIR}/light-workspaces.c" \
     "${GENERATED_DIR}/ext-workspace-v1-protocol.c" \
     -lwayland-client -o "${INCLUDES}/usr/bin/light-workspaces"
+# Compile a persistent foreign-toplevel client. Its live protocol handles are
+# unique window identities and focus targets; title/app-id changes cannot retarget it.
+TOPLEVEL_XML="${ROOT_DIR}/desktop/light-shell/protocols/wlr-foreign-toplevel-management-unstable-v1.xml"
+if [[ ! -r "${TOPLEVEL_XML}" ]]; then
+    printf 'Missing foreign-toplevel protocol XML: %s\\n' "${TOPLEVEL_XML}" >&2
+    exit 1
+fi
+wayland-scanner client-header "${TOPLEVEL_XML}" "${GENERATED_DIR}/wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
+wayland-scanner private-code "${TOPLEVEL_XML}" "${GENERATED_DIR}/wlr-foreign-toplevel-management-unstable-v1-protocol.c"
+cc -std=c11 -O2 -Wall -Wextra -Wno-unused-parameter \
+    -I"${GENERATED_DIR}" \
+    "${ROOT_DIR}/desktop/light-shell/light-toplevels.c" \
+    "${GENERATED_DIR}/wlr-foreign-toplevel-management-unstable-v1-protocol.c" \
+    -lwayland-client -o "${INCLUDES}/usr/bin/light-toplevels"
 install -D -m 0644 "${ROOT_DIR}/desktop/light-shell/light_shell.py" "${INCLUDES}/usr/lib/light-os/light_shell.py"
 install -D -m 0755 "${ROOT_DIR}/desktop/labwc/autostart" "${INCLUDES}/etc/xdg/labwc/autostart"
 install -D -m 0644 "${ROOT_DIR}/desktop/labwc/rc.xml" "${INCLUDES}/etc/xdg/labwc/rc.xml"

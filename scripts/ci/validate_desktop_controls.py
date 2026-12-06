@@ -17,10 +17,6 @@ missing = required - methods
 if missing:
     raise SystemExit(f"Missing Light Shell compositor methods: {', '.join(sorted(missing))}")
 for fragment in (
-    '["wlrctl", "toplevel", "list"]',
-    '["wlrctl", "toplevel", "focus"',
-    '["wlrctl", "toplevel", "find"',
-    'state:active',
     'window-active',
     '["wtype", "-M", "logo", "-k"',
 ):
@@ -28,7 +24,7 @@ for fragment in (
         raise SystemExit(f"Missing expected wlroots command: {fragment}")
 
 package_list = (ROOT / "build/live-build/amd64/config/package-lists/light-os.list.chroot").read_text(encoding="utf-8")
-for package in ("wlrctl", "wtype"):
+for package in ("wtype",):
     if not any(line.strip() == package for line in package_list.splitlines()):
         raise SystemExit(f"{package} is not included in the live image package list")
 
@@ -75,6 +71,26 @@ for number in range(1, 5):
         raise SystemExit(f"Missing deterministic workspace identity for slot {number}")
 if "GLib.timeout_add_seconds(10, self._refresh_wifi)" not in source:
     raise SystemExit("Light Shell does not periodically refresh Wi-Fi state")
+
+for fragment in ("_start_window_tracker", "light-toplevels", "self.windows: dict[str, dict]",
+                 "self.windows[identity] = event", "self.windows.pop(identity, None)",
+                 "def _on_window_tracker_io", "def _render_window_buttons",
+                 "button.connect(\"clicked\", self._focus_window, identity)",
+                 'tracker.stdin.write(f"focus {identity}'):
+    if fragment not in source:
+        raise SystemExit(f"Stable window identity integration is missing: {fragment}")
+if "wlrctl" in source:
+    raise SystemExit("Light Shell must not match or focus windows by title/app_id text")
+toplevel_client = (ROOT / "desktop/light-shell/light-toplevels.c").read_text(encoding="utf-8")
+for fragment in ("zwlr_foreign_toplevel_manager_v1_interface", "next_id",
+                 "w->id = ++s->next_id",
+                 "zwlr_foreign_toplevel_handle_v1_activate(w->handle, s->seat)",
+                 "window_closed", "window_done", "ACTIVE_STATE"):
+    if fragment not in toplevel_client:
+        raise SystemExit(f"Stable foreign-toplevel client is missing: {fragment}")
+protocol_xml = ROOT / "desktop/light-shell/protocols/wlr-foreign-toplevel-management-unstable-v1.xml"
+if not protocol_xml.is_file():
+    raise SystemExit("Vendored foreign-toplevel protocol XML is missing")
 
 for fragment in ("entry->handle = NULL", "state.workspaces[i].handle != NULL"):
     if fragment not in workspace_client:
