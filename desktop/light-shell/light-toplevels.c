@@ -12,7 +12,10 @@
 
 #define MAX_WINDOWS 256
 #define MAX_OUTPUTS 32
+#define MAXIMIZED_STATE 0u
+#define MINIMIZED_STATE 1u
 #define ACTIVE_STATE 2u
+#define FULLSCREEN_STATE 3u
 
 struct output_entry { struct wl_output *proxy; uint32_t global_name; char name[128]; bool used; };
 struct client_state;
@@ -24,6 +27,9 @@ struct window_entry {
     char app_id[512];
     char title[1024];
     bool active;
+    bool minimized;
+    bool maximized;
+    bool fullscreen;
     bool used;
 };
 struct client_state {
@@ -70,7 +76,7 @@ static void emit_window(struct client_state *s, const struct window_entry *w) {
         if (!first) putchar(',');
         json_string(s->outputs[i].name); first = false;
     }
-    printf("],\"active\":%s}\n", w->active ? "true" : "false");
+    printf("],\"active\":%s,\"minimized\":%s,\"maximized\":%s,\"fullscreen\":%s}\n", w->active ? "true" : "false", w->minimized ? "true" : "false", w->maximized ? "true" : "false", w->fullscreen ? "true" : "false");
     fflush(stdout);
 }
 static void emit_all_windows(struct client_state *s) {
@@ -102,9 +108,14 @@ static void window_output_leave(void *data, struct zwlr_foreign_toplevel_handle_
 static void window_state(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle,
                          struct wl_array *states) {
     struct window_entry *w = data; (void)handle;
-    w->active = false;
+    w->active = w->minimized = w->maximized = w->fullscreen = false;
     uint32_t *state;
-    wl_array_for_each(state, states) if (*state == ACTIVE_STATE) w->active = true;
+    wl_array_for_each(state, states) {
+        if (*state == ACTIVE_STATE) w->active = true;
+        else if (*state == MINIMIZED_STATE) w->minimized = true;
+        else if (*state == MAXIMIZED_STATE) w->maximized = true;
+        else if (*state == FULLSCREEN_STATE) w->fullscreen = true;
+    }
 }
 static void window_done(void *data, struct zwlr_foreign_toplevel_handle_v1 *handle) {
     struct window_entry *w = data; (void)handle;
@@ -205,17 +216,29 @@ static const struct wl_registry_listener registry_listener = {
     .global = registry_global, .global_remove = registry_remove,
 };
 static void handle_command(struct client_state *s, const char *line) {
+    char action[32] = {0};
     unsigned long long requested = 0;
-    if (sscanf(line, "focus %llu", &requested) != 1 || !s->seat) return;
+    if (sscanf(line, "%31s %llu", action, &requested) != 2) return;
     for (size_t i = 0; i < MAX_WINDOWS; ++i) {
         struct window_entry *w = &s->windows[i];
-        if (w->used && w->id == (uint64_t)requested && w->handle) {
+        if (!w->used || w->id != (uint64_t)requested || !w->handle) continue;
+        if (strcmp(action, "focus") == 0 && s->seat)
             zwlr_foreign_toplevel_handle_v1_activate(w->handle, s->seat);
-            wl_display_flush(s->display);
-            return;
-        }
+        else if (strcmp(action, "minimize") == 0)
+            zwlr_foreign_toplevel_handle_v1_set_minimized(w->handle);
+        else if (strcmp(action, "restore") == 0) {
+            zwlr_foreign_toplevel_handle_v1_unset_minimized(w->handle);
+            zwlr_foreign_toplevel_handle_v1_unset_maximized(w->handle);
+            zwlr_foreign_toplevel_handle_v1_unset_fullscreen(w->handle);
+        } else if (strcmp(action, "maximize") == 0)
+            zwlr_foreign_toplevel_handle_v1_set_maximized(w->handle);
+        else if (strcmp(action, "close") == 0)
+            zwlr_foreign_toplevel_handle_v1_close(w->handle);
+        else return;
+        wl_display_flush(s->display);
+        return;
     }
-    printf("{\"event\":\"focus_error\",\"id\":\"%llu\"}\n", requested);
+    printf("{\"event\":\"action_error\",\"id\":\"%llu\"}\n", requested);
     fflush(stdout);
 }
 int main(void) {

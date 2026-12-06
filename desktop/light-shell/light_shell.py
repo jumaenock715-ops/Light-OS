@@ -691,8 +691,8 @@ class LightShell(Gtk.Application):
                     self.windows[identity] = event
                 elif event.get("event") == "closed" and identity:
                     self.windows.pop(identity, None)
-                elif event.get("event") == "focus_error":
-                    self._show_status("That window has already closed.")
+                elif event.get("event") in ("focus_error", "action_error"):
+                    self._show_status("That window has already closed or is no longer controllable.")
                 self._render_window_buttons()
         if condition & (GLib.IO_HUP | GLib.IO_ERR):
             self.window_tracker = None
@@ -749,6 +749,7 @@ class LightShell(Gtk.Application):
                 identity = str(item.get("id", ""))
                 title = item.get("title") or item.get("app_id") or "Untitled window"
                 label = title if len(title) <= 18 else title[:17] + "…"
+                window_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
                 button = Gtk.Button(label=label)
                 button.add_css_class("panel-button")
                 if item.get("active"):
@@ -757,7 +758,35 @@ class LightShell(Gtk.Application):
                     f"{title} · {item.get('app_id', '')} · Window {identity}"
                 )
                 button.connect("clicked", self._focus_window, identity)
-                box.append(button)
+                window_row.append(button)
+                menu_button = Gtk.MenuButton(label="⋯")
+                menu_button.add_css_class("panel-button")
+                menu_button.set_tooltip_text(f"Window actions for {title}")
+                actions = Gtk.Popover()
+                action_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+                for action, caption in (("minimize", "Minimize"), ("restore", "Restore"),
+                                        ("maximize", "Maximize"), ("close", "Close")):
+                    action_button = Gtk.Button(label=caption)
+                    action_button.add_css_class("panel-button")
+                    action_button.connect("clicked", self._window_action, identity, action, actions)
+                    action_box.append(action_button)
+                actions.set_child(action_box)
+                menu_button.set_popover(actions)
+                window_row.append(menu_button)
+                box.append(window_row)
+
+    def _window_action(self, _button: Gtk.Button, identity: str, action: str,
+                       popover: Gtk.Popover) -> None:
+        tracker = self.window_tracker
+        if tracker is None or tracker.poll() is not None or tracker.stdin is None:
+            self._show_status("Window controls unavailable: compositor tracker is not running.")
+            return
+        try:
+            tracker.stdin.write(f"{action} {identity}\n")
+            tracker.stdin.flush()
+            popover.popdown()
+        except (BrokenPipeError, OSError) as exc:
+            self._show_status(f"Could not {action} window {identity}: {exc}")
 
     def _focus_window(self, _button: Gtk.Button, identity: str) -> None:
         tracker = self.window_tracker

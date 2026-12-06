@@ -85,9 +85,20 @@ toplevel_client = (ROOT / "desktop/light-shell/light-toplevels.c").read_text(enc
 for fragment in ("zwlr_foreign_toplevel_manager_v1_interface", "next_id",
                  "w->id = ++s->next_id",
                  "zwlr_foreign_toplevel_handle_v1_activate(w->handle, s->seat)",
-                 "window_closed", "window_done", "ACTIVE_STATE"):
+                 "window_closed", "window_done", "ACTIVE_STATE", "MINIMIZED_STATE", "MAXIMIZED_STATE", "FULLSCREEN_STATE", "set_minimized", "unset_minimized", "set_maximized", "unset_maximized", "unset_fullscreen", "close"):
     if fragment not in toplevel_client:
         raise SystemExit(f"Stable foreign-toplevel client is missing: {fragment}")
+for fragment in ('"minimized":%s', '"maximized":%s', '"fullscreen":%s',
+                 'w->active = w->minimized = w->maximized = w->fullscreen = false'):
+    if fragment not in toplevel_client:
+        raise SystemExit(f"Window state reporting is missing: {fragment}")
+for fragment in ('def _window_action', 'menu_button.set_popover(actions)',
+                 '("minimize", "Minimize")', '("restore", "Restore")',
+                 '("maximize", "Maximize")', '("close", "Close")',
+                 'tracker.stdin.write(f"{action} {identity}\\n")'):
+    if fragment not in source:
+        raise SystemExit(f"Window action UI is missing: {fragment}")
+
 protocol_xml = ROOT / "desktop/light-shell/protocols/wlr-foreign-toplevel-management-unstable-v1.xml"
 if not protocol_xml.is_file():
     raise SystemExit("Vendored foreign-toplevel protocol XML is missing")
