@@ -158,7 +158,7 @@ class LightShell(Gtk.Application):
         brand = Gtk.Button(label="◈")
         brand.add_css_class("panel-button")
         brand.set_tooltip_text("Light OS")
-        brand.connect("clicked", lambda *_: self._toggle_popover(self.launcher))
+        brand.connect("clicked", lambda *_: self._toggle_record_popover(record, "launcher"))
         surface.append(brand)
         left_spacer = Gtk.Box()
         left_spacer.set_hexpand(True)
@@ -166,7 +166,7 @@ class LightShell(Gtk.Application):
         launcher_button = Gtk.Button(label="●  Apps")
         launcher_button.add_css_class("panel-button")
         launcher_button.set_tooltip_text("Open application launcher")
-        launcher_button.connect("clicked", lambda *_: self._toggle_popover(self.launcher))
+        launcher_button.connect("clicked", lambda *_: self._toggle_record_popover(record, "launcher"))
         surface.append(launcher_button)
         self.window_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         self.window_box.set_hexpand(False)
@@ -194,13 +194,14 @@ class LightShell(Gtk.Application):
         quick_button = Gtk.Button(label="☷")
         quick_button.add_css_class("panel-button")
         quick_button.set_tooltip_text("Quick Settings")
-        quick_button.connect("clicked", lambda *_: self._toggle_popover(self.quick))
+        quick_button.connect("clicked", lambda *_: self._toggle_record_popover(record, "quick"))
         surface.append(quick_button)
         connector = monitor.get_connector() if monitor is not None else "default"
         record = {
             "panel": self.panel, "monitor": monitor, "connector": connector,
             "workspace_buttons": self.workspace_buttons, "clock": self.clock_label,
-            "window_box": self.window_box,
+            "window_box": self.window_box, "launcher_anchor": launcher_button,
+            "quick_anchor": quick_button,
         }
         self.panel_records[connector] = record
         self.panel.set_data("light-panel-connector", connector)
@@ -270,6 +271,7 @@ class LightShell(Gtk.Application):
         self.panel_records[connector] = {
             "panel": panel, "monitor": monitor, "connector": connector,
             "workspace_buttons": buttons, "clock": clock, "window_box": window_box,
+            "launcher_anchor": launcher_button, "quick_anchor": quick_button,
         }
 
     def _monitors_changed(self, model, position, removed, added) -> None:
@@ -315,51 +317,63 @@ class LightShell(Gtk.Application):
                 self.search.grab_focus()
 
     def _build_launcher(self) -> None:
-        surface = self.panel.get_child()
-        anchor = surface.get_first_child().get_next_sibling().get_next_sibling()
-        self.launcher = self._make_popover(anchor, "launcher-popover", 440)
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        title = Gtk.Label(label="Light OS")
-        title.set_xalign(0)
-        title.add_css_class("title-label")
-        root.append(title)
-
-        tabs = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        self.tab_buttons = {}
-        previous = None
-        for mode, label in (("recents", "Recents"), ("search", "Search"), ("apps", "Apps")):
-            button = Gtk.ToggleButton.new_with_label(label)
-            button.add_css_class("panel-button")
-            if previous is not None:
-                button.set_group(previous)
-            previous = button
-            button.connect("toggled", self._select_launcher_view, mode)
-            tabs.append(button)
-            self.tab_buttons[mode] = button
-        root.append(tabs)
-
-        self.search = Gtk.SearchEntry()
-        self.search.set_placeholder_text("Find an installed application")
-        self.search.connect("search-changed", self._render_apps)
-        root.append(self.search)
-
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_min_content_height(340)
-        scroll.set_max_content_height(480)
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        self.app_list = Gtk.ListBox()
-        self.app_list.set_selection_mode(Gtk.SelectionMode.NONE)
-        scroll.set_child(self.app_list)
-        root.append(scroll)
-        self.launch_status = Gtk.Label(label="Your recently opened applications appear in Recents.")
-        self.launch_status.set_xalign(0)
-        self.launch_status.add_css_class("status-label")
-        root.append(self.launch_status)
-        self.launcher.set_child(root)
+        """Create a launcher popover anchored to every monitor's own panel."""
+        for record in self.panel_records.values():
+            popover = self._make_popover(record["launcher_anchor"], "launcher-popover", 440)
+            root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            title = Gtk.Label(label="Light OS")
+            title.set_xalign(0)
+            title.add_css_class("title-label")
+            root.append(title)
+            tabs = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            tab_buttons = {}
+            previous = None
+            for mode, label in (("recents", "Recents"), ("search", "Search"), ("apps", "Apps")):
+                button = Gtk.ToggleButton.new_with_label(label)
+                button.add_css_class("panel-button")
+                if previous is not None:
+                    button.set_group(previous)
+                previous = button
+                button.connect("toggled", self._select_launcher_view, mode, record)
+                tabs.append(button)
+                tab_buttons[mode] = button
+            root.append(tabs)
+            search = Gtk.SearchEntry()
+            search.set_placeholder_text("Find an installed application")
+            search.connect("search-changed", self._render_apps)
+            root.append(search)
+            scroll = Gtk.ScrolledWindow()
+            scroll.set_min_content_height(340)
+            scroll.set_max_content_height(480)
+            scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+            app_list = Gtk.ListBox()
+            app_list.set_selection_mode(Gtk.SelectionMode.NONE)
+            scroll.set_child(app_list)
+            root.append(scroll)
+            status = Gtk.Label(label="Your recently opened applications appear in Recents.")
+            status.set_xalign(0)
+            status.add_css_class("status-label")
+            root.append(status)
+            popover.set_child(root)
+            record.update({"launcher": popover, "search": search, "app_list": app_list,
+                           "launch_status": status, "tab_buttons": tab_buttons, "view_mode": "apps"})
+            if self.launcher is None:
+                self.launcher, self.search, self.app_list = popover, search, app_list
+                self.launch_status, self.tab_buttons = status, tab_buttons
+            tab_buttons["apps"].set_active(True)
         self._load_recents()
         self._populate_apps()
-        self.tab_buttons["apps"].set_active(True)
-        self._select_launcher_view(self.tab_buttons["apps"], "apps")
+
+    def _toggle_record_popover(self, record: dict, key: str) -> None:
+        popover = record.get(key)
+        if popover is None:
+            return
+        if popover.get_visible():
+            popover.popdown()
+        else:
+            popover.popup()
+            if key == "launcher":
+                record["search"].grab_focus()
 
     def _load_recents(self) -> None:
         try:
@@ -380,13 +394,13 @@ class LightShell(Gtk.Application):
         except OSError as exc:
             print(f"Could not save Light OS recent applications: {exc}", file=sys.stderr)
 
-    def _select_launcher_view(self, button: Gtk.ToggleButton, mode: str) -> None:
+    def _select_launcher_view(self, button: Gtk.ToggleButton, mode: str, record: dict) -> None:
         if not button.get_active():
             return
-        self.view_mode = mode
-        self.search.set_visible(mode == "search")
+        record["view_mode"] = mode
+        record["search"].set_visible(mode == "search")
         if mode != "search":
-            self.search.set_text("")
+            record["search"].set_text("")
         self._render_apps()
 
     def _populate_apps(self) -> None:
@@ -397,53 +411,54 @@ class LightShell(Gtk.Application):
         self._render_apps()
 
     def _render_apps(self, *_args) -> None:
-        if self.app_list is None:
+        if not self.panel_records:
             return
-        child = self.app_list.get_first_child()
-        while child is not None:
-            nxt = child.get_next_sibling()
-            self.app_list.remove(child)
-            child = nxt
-
         by_id = {app.get_id(): app for app in self.apps if app.get_id()}
-        if self.view_mode == "recents":
-            selected = [by_id[app_id] for app_id in self.recent_ids if app_id in by_id]
-        else:
-            selected = self.apps
-        query = self.search.get_text().strip().casefold() if self.view_mode == "search" else ""
-        for app in selected:
-            name = app.get_display_name()
-            if query and query not in name.casefold():
+        for record in self.panel_records.values():
+            app_list, search, status = record.get("app_list"), record.get("search"), record.get("launch_status")
+            if app_list is None:
                 continue
-            row = Gtk.ListBoxRow()
-            button = Gtk.Button()
-            button.add_css_class("panel-button")
-            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-            icon = app.get_icon()
-            if icon is not None:
-                image = Gtk.Image.new_from_gicon(icon)
-                image.set_pixel_size(24)
-                line.append(image)
-            label = Gtk.Label(label=name)
-            label.set_xalign(0)
-            label.set_hexpand(True)
-            line.append(label)
-            button.set_child(line)
-            button.set_hexpand(True)
-            button.connect("clicked", self._launch_app, app)
-            row.set_child(button)
-            self.app_list.append(row)
+            child = app_list.get_first_child()
+            while child is not None:
+                nxt = child.get_next_sibling()
+                app_list.remove(child)
+                child = nxt
+            mode = record.get("view_mode", "apps")
+            selected = ([by_id[app_id] for app_id in self.recent_ids if app_id in by_id]
+                        if mode == "recents" else self.apps)
+            query = search.get_text().strip().casefold() if mode == "search" else ""
+            matches = 0
+            for app in selected:
+                name = app.get_display_name()
+                if query and query not in name.casefold():
+                    continue
+                matches += 1
+                row = Gtk.ListBoxRow()
+                button = Gtk.Button()
+                button.add_css_class("panel-button")
+                line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+                icon = app.get_icon()
+                if icon is not None:
+                    image = Gtk.Image.new_from_gicon(icon)
+                    image.set_pixel_size(24)
+                    line.append(image)
+                label = Gtk.Label(label=name)
+                label.set_xalign(0)
+                label.set_hexpand(True)
+                line.append(label)
+                button.set_child(line)
+                button.set_hexpand(True)
+                button.connect("clicked", self._launch_app, app, record)
+                row.set_child(button)
+                app_list.append(row)
+            if mode == "recents" and not selected:
+                status.set_text("No recent applications yet. Open an app from Apps to add it here.")
+            elif mode == "search" and query and not matches:
+                status.set_text("No applications match that search.")
+            else:
+                status.set_text("Select an application to open it.")
 
-        if self.view_mode == "recents" and not selected:
-            self.launch_status.set_text("No recent applications yet. Open an app from Apps to add it here.")
-        elif self.view_mode == "search" and query and not any(
-            query in app.get_display_name().casefold() for app in selected
-        ):
-            self.launch_status.set_text("No applications match that search.")
-        else:
-            self.launch_status.set_text("Select an application to open it.")
-
-    def _launch_app(self, _button: Gtk.Button, app: Gio.AppInfo) -> None:
+    def _launch_app(self, _button: Gtk.Button, app: Gio.AppInfo, record: dict) -> None:
         try:
             app.launch([], None)
             app_id = app.get_id()
@@ -452,10 +467,10 @@ class LightShell(Gtk.Application):
                 self.recent_ids.insert(0, app_id)
                 self.recent_ids = self.recent_ids[:12]
                 self._save_recents()
-            self.launch_status.set_text(f"Starting {app.get_display_name()}…")
-            self.launcher.popdown()
+            record["launch_status"].set_text(f"Starting {app.get_display_name()}…")
+            record["launcher"].popdown()
         except GLib.Error as exc:
-            self.launch_status.set_text(f"Could not start application: {exc.message}")
+            record["launch_status"].set_text(f"Could not start application: {exc.message}")
 
     def _launch_terminal(self, *_args) -> None:
         if command_exists("foot"):
@@ -656,50 +671,59 @@ class LightShell(Gtk.Application):
             self._show_status(f"Could not focus {title}: {error}")
 
     def _build_quick_settings(self) -> None:
-        quick_button = self.panel.get_child().get_last_child()
-        self.quick = self._make_popover(quick_button, "quick-popover", 340)
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        title = Gtk.Label(label="Quick Settings")
-        title.set_xalign(0)
-        title.add_css_class("title-label")
-        root.append(title)
-        self.wifi_button = Gtk.Button()
-        self.wifi_button.add_css_class("quick-tile")
-        self.wifi_button.connect("clicked", self._toggle_wifi)
-        root.append(self.wifi_button)
-        audio_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        audio_title = Gtk.Label(label="Volume")
-        audio_title.set_xalign(0)
-        audio_title.set_hexpand(True)
-        audio_row.append(audio_title)
-        for label, command in (("−", "down"), ("+", "up")):
-            button = Gtk.Button(label=label)
-            button.add_css_class("quick-tile")
-            button.connect("clicked", self._change_volume, command)
-            audio_row.append(button)
-        root.append(audio_row)
-        note = Gtk.Label(label="Controls report the live state of host services.")
-        note.set_wrap(True)
-        note.set_xalign(0)
-        note.add_css_class("status-label")
-        root.append(note)
-        self.quick.set_child(root)
+        """Create a monitor-local Quick Settings surface for every panel."""
+        for record in self.panel_records.values():
+            popover = self._make_popover(record["quick_anchor"], "quick-popover", 340)
+            root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            title = Gtk.Label(label="Quick Settings · " + record["connector"])
+            title.set_xalign(0)
+            title.add_css_class("title-label")
+            root.append(title)
+            wifi_button = Gtk.Button()
+            wifi_button.add_css_class("quick-tile")
+            wifi_button.connect("clicked", self._toggle_wifi)
+            root.append(wifi_button)
+            audio_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            audio_title = Gtk.Label(label="Volume")
+            audio_title.set_xalign(0)
+            audio_title.set_hexpand(True)
+            audio_row.append(audio_title)
+            for label, command in (("−", "down"), ("+", "up")):
+                button = Gtk.Button(label=label)
+                button.add_css_class("quick-tile")
+                button.connect("clicked", self._change_volume, command)
+                audio_row.append(button)
+            root.append(audio_row)
+            note = Gtk.Label(label="Controls report the live state of host services.")
+            note.set_wrap(True)
+            note.set_xalign(0)
+            note.add_css_class("status-label")
+            root.append(note)
+            popover.set_child(root)
+            record["quick"], record["wifi_button"] = popover, wifi_button
+            if self.quick is None:
+                self.quick, self.wifi_button = popover, wifi_button
 
     def _refresh_wifi(self) -> bool:
-        if self.wifi_button is None:
+        buttons = [record["wifi_button"] for record in self.panel_records.values()
+                   if record.get("wifi_button") is not None]
+        if not buttons:
             return True
         if not command_exists("nmcli"):
-            self.wifi_button.set_label("Wi-Fi unavailable: nmcli missing")
-            self.wifi_button.set_sensitive(False)
+            for button in buttons:
+                button.set_label("Wi-Fi unavailable: nmcli missing")
+                button.set_sensitive(False)
             return True
         ok, output = run_command(["nmcli", "-t", "-f", "WIFI", "general"])
         if not ok:
-            self.wifi_button.set_label("Wi-Fi status unavailable")
-            self.wifi_button.set_sensitive(False)
+            for button in buttons:
+                button.set_label("Wi-Fi status unavailable")
+                button.set_sensitive(False)
             return True
         enabled = output.strip().upper() == "ENABLED"
-        self.wifi_button.set_label(f"Wi-Fi   {'On' if enabled else 'Off'}  ·  Tap to toggle")
-        self.wifi_button.set_sensitive(True)
+        for button in buttons:
+            button.set_label(f"Wi-Fi   {'On' if enabled else 'Off'}  ·  Tap to toggle")
+            button.set_sensitive(True)
         return True
 
     def _toggle_wifi(self, *_args) -> None:
