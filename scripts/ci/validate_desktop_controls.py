@@ -88,7 +88,7 @@ for fragment in ("zwlr_foreign_toplevel_manager_v1_interface", "next_id",
                  "window_closed", "window_done", "ACTIVE_STATE", "MINIMIZED_STATE", "MAXIMIZED_STATE", "FULLSCREEN_STATE", "set_minimized", "unset_minimized", "set_maximized", "unset_maximized", "unset_fullscreen", "close"):
     if fragment not in toplevel_client:
         raise SystemExit(f"Stable foreign-toplevel client is missing: {fragment}")
-for fragment in ('"minimized":%s', '"maximized":%s', '"fullscreen":%s',
+for fragment in ('\\"minimized\\":%s', '\\"maximized\\":%s', '\\"fullscreen\\":%s',
                  'w->active = w->minimized = w->maximized = w->fullscreen = false'):
     if fragment not in toplevel_client:
         raise SystemExit(f"Window state reporting is missing: {fragment}")
