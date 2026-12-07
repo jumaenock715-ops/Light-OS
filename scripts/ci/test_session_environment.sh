@@ -32,7 +32,7 @@ chmod +x "${WORK}/bin/"*
 export PATH="${WORK}/bin:${PATH}"
 export XDG_RUNTIME_DIR="${WORK}/runtime"
 export LIGHT_SESSION_CAPTURE="${WORK}/session"
-"${ROOT}/desktop/session/light-session"
+sh "${ROOT}/desktop/session/light-session"
 grep -qx 'LightOS' "${WORK}/session"
 grep -qx 'light-os' "${WORK}/session"
 grep -qx 'wayland' "${WORK}/session"
