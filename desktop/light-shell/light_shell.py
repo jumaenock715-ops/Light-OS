@@ -83,6 +83,7 @@ class LightShell(Gtk.Application):
         self.panel_records: dict[str, dict] = {}
         self.monitor_model = None
         self.window_signature: tuple = ()
+        self.window_widgets: dict[str, list[tuple]] = {}
         self.windows: dict[str, dict] = {}
         self.window_tracker = None
         self.window_tracker_watch = None
@@ -798,8 +799,29 @@ class LightShell(Gtk.Application):
         if signature != self.window_signature:
             self.window_signature = signature
             self._set_window_buttons(windows)
+        else:
+            self._refresh_window_titles(windows)
+
+    def _refresh_window_titles(self, windows: list[dict]) -> None:
+        """Update labels and tooltips in place so open popovers survive title changes."""
+        for item in windows:
+            identity = str(item.get("id", ""))
+            title = item.get("title") or item.get("app_id") or "Untitled window"
+            label = title if len(title) <= 18 else title[:17] + "…"
+            state_names = [name for flag, name in (
+                ("minimized", "Minimized"), ("maximized", "Maximized"),
+                ("fullscreen", "Fullscreen")) if item.get(flag)]
+            state_description = ", ".join(state_names) if state_names else "Normal"
+            for button, menu_button in self.window_widgets.get(identity, []):
+                if button.get_label() != label:
+                    button.set_label(label)
+                button.set_tooltip_text(
+                    f"{title} · {item.get('app_id', '')} · Window {identity} · {state_description}"
+                )
+                menu_button.set_tooltip_text(f"Window actions for {title}")
 
     def _set_window_buttons(self, windows: list[dict]) -> None:
+        self.window_widgets = {}
         self.window_signature = tuple(
             (item.get("id"), item.get("app_id"), item.get("active"),
              item.get("minimized"), item.get("maximized"), item.get("fullscreen"),
@@ -870,6 +892,7 @@ class LightShell(Gtk.Application):
                 menu_button.set_popover(actions)
                 window_row.append(menu_button)
                 box.append(window_row)
+                self.window_widgets.setdefault(identity, []).append((button, menu_button))
 
     def _window_action(self, _button: Gtk.Button, identity: str, action: str,
                        popover: Gtk.Popover) -> None:

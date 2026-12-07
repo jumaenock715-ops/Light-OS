@@ -43,7 +43,7 @@ Current implementation direction:
 
 The compositor is separate from Light Shell. A shell crash must not require replacing the compositor or rebooting the host.
 
-The current shell source also includes a taskbar window list/focus action with active-window highlighting, four workspace shortcuts, a protocol-based active-workspace indicator, and persistent Recents. These are source-level implementations; live labwc behaviour remains unverified. Window-to-workspace membership and focused-window highlighting are not implemented.
+The current shell source also includes a taskbar window list/focus action with active-window highlighting, four workspace shortcuts, a protocol-based active-workspace indicator, and persistent Recents. These are source-level implementations; live labwc behaviour remains unverified. Window-to-workspace membership is not implemented.
 
 ## 3. Normal User session
 
@@ -59,13 +59,13 @@ Implemented in source:
 - Wi-Fi state and toggle through NetworkManager (nmcli).
 - Volume adjustment through PipeWire's wpctl.
 - Neutral Wayland background through swaybg.
-- Taskbar window listing and focus requests through `wlrctl` (up to five entries).
+- Taskbar window listing with focus, minimize, maximize, restore and close through a `wlr-foreign-toplevel-management` helper (`light-toplevels`), with stable per-window IDs and per-output membership.
 - Four workspace shortcuts and active-workspace indication through `wtype` and an `ext-workspace-v1` client. Light Shell persists workspace-identity-to-panel-slot mappings. It uses compositor protocol IDs when available and otherwise uses the four deterministic workspace names defined in Light OS's labwc configuration (needed because Debian Trixie's labwc 0.8.3 does not assign protocol IDs to its workspaces); unknown ID-less workspaces use a session-only numeric-name fallback.
 - Persistent Recents list of up to twelve application IDs.
 
 Not yet implemented:
 
-- Stable window identity and window-to-workspace membership.
+- Window-to-workspace membership.
 - Full Settings application.
 - Notification daemon and grouped actionable notifications.
 - Brightness, Bluetooth, battery and display controls.

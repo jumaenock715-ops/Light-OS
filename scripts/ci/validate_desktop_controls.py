@@ -185,6 +185,7 @@ for fragment in ("LIGHT_OS_TEST_MODE=1", "LIGHT_OS_TEST_MARKER", "panel=construc
 for stray in ("smoke.yml", "smoke_labwc.sh", "autologin.conf", "light-session.sh", "lightos-portals.conf"):
     if (ROOT / stray).exists():
         raise SystemExit(f"Loose root-level integration file remains: {stray}")
-if (ROOT / "GitHub/workflows/smoke.yml").exists():
-    raise SystemExit("Misplaced GitHub workflow remains under GitHub/workflows")
+if (ROOT / "workflows").exists():
+    raise SystemExit("Misplaced root-level workflows/ folder remains; workflows belong in .github/workflows/")
 
+print("Light Shell window and workspace integration checks passed.")
