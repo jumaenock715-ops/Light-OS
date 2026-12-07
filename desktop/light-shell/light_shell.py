@@ -12,6 +12,7 @@ from ctypes import CDLL
 CDLL("libgtk4-layer-shell.so.0")
 import gi
 gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, Gio, GLib, Gtk
 from gi.repository import Gtk4LayerShell as LayerShell
@@ -235,7 +236,6 @@ class LightShell(Gtk.Application):
             "quick_anchor": quick_button,
         }
         self.panel_records[connector] = record
-        self.panel.set_data("light-panel-connector", connector)
 
     def _build_additional_panel(self, monitor) -> None:
         connector = monitor.get_connector() or f"monitor-{len(self.panel_records) + 1}"

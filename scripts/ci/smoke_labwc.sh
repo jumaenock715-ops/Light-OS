@@ -54,6 +54,7 @@ for _ in $(seq 1 50); do
 done
 [[ -S "${XDG_RUNTIME_DIR}/wayland-0" ]] || fail "no Wayland socket after 10s"
 export WAYLAND_DISPLAY=wayland-0
+export GTK_A11Y=none
 
 # Shell, using its built-in test hook.
 marker="${OUT}/shell.marker"
