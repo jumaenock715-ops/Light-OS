@@ -22,8 +22,11 @@ class NotificationAlertPolicy:
 
 class AlertAudio:
     """Play packaged notification sounds without changing system volume."""
-    def __init__(self,sound_dir="/usr/share/sounds/freedesktop/stereo",player="pw-play"):
+    def __init__(self,sound_dir="/usr/share/sounds/freedesktop/stereo",player="pw-play",
+                 min_interval=0.5,max_concurrent=2,clock=time.monotonic):
         self.sound_dir=Path(sound_dir).resolve(); self.player=player; self.processes={}; self.closed=False
+        self.min_interval=max(0.0,float(min_interval)); self.max_concurrent=max(1,int(max_concurrent))
+        self.clock=clock; self.last_play=None
     def resolve(self,n):
         name=n.sound_name or ("dialog-warning" if n.urgency>=2 else "message")
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",name): return None
@@ -33,17 +36,22 @@ class AlertAudio:
                 return str(candidate)
         return None
     def play(self,n):
-        if self.closed or shutil.which(self.player) is None: return False
+        if self.closed: return False
+        now=self.clock()
+        if self.last_play is not None and now-self.last_play < self.min_interval: return False
         sound=self.resolve(n)
-        if sound is None: return False
+        if sound is None or shutil.which(self.player) is None: return False
         self.reap()
-        if len(self.processes)>=2: return False
+        if len(self.processes)>=self.max_concurrent: return False
+        command=[self.player,"--media-role=Notification","--volume=0.70",sound]
+        if shutil.which("setpriv"):
+            command=["setpriv","--pdeathsig","TERM","--",*command]
         try:
-            p=subprocess.Popen([self.player,"--media-role=Notification",sound],stdin=subprocess.DEVNULL,
+            p=subprocess.Popen(command,stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,close_fds=True)
         except OSError as exc:
             print(f"Light OS notification audio unavailable: {exc}",file=sys.stderr); return False
-        self.processes[p.pid]=p; return True
+        self.processes[p.pid]=p; self.last_play=now; return True
     def reap(self):
         for pid,p in list(self.processes.items()):
             if p.poll() is not None: self.processes.pop(pid,None)
@@ -123,7 +131,13 @@ class _BannerStack:
             old=next((nid for nid,item in self.visible.items() if item.urgency<2),None)
             if old is not None: self.remove(old,False,4)
         if len(self.visible)<3: self._show(n)
-        elif len(self.queue)<20: self.queue.append(n)
+        elif len(self.queue)<20:
+            self.queue.append(n)
+        elif n.urgency>=2:
+            replace_at=next((i for i,item in enumerate(self.queue) if item.urgency<2),None)
+            if replace_at is not None:
+                self.queue.pop(replace_at)
+                self.queue.append(n)
     def _fill(self):
         while self.queue and len(self.visible)<3: self._show(self.queue.pop(0))
     def remove(self,nid,notify=False,reason=2):
@@ -151,9 +165,16 @@ class _BannerStack:
             if not (keep_critical and item.urgency>=2): self.remove(nid,True,4)
         self.queue=[item for item in self.queue if keep_critical and item.urgency>=2]
         self._fill()
+    def refresh_timeouts(self):
+        for notification in self.visible.values():
+            self._arm(notification)
+
     def close_all(self):
         for nid in list(self.visible): self.remove(nid,False)
-        self.queue.clear(); self.window.set_visible(False)
+        self.queue.clear()
+        for nid in list(self.timers):
+            self._cancel(nid)
+        self.window.set_visible(False)
 
 class NotificationAlertRuntime:
     def __init__(self,application,settings,center,service,layer_shell):
@@ -177,5 +198,13 @@ class NotificationAlertRuntime:
     def on_dnd_changed(self,enabled):
         if enabled:
             self.banners.drop_for_dnd(self.settings.critical_bypass_dnd); self.audio.stop_all()
+    def on_setting_changed(self,key,value):
+        if key=="notificationSounds" and not value:
+            self.audio.stop_all()
+        elif key=="bannerTimeoutMs":
+            self.banners.refresh_timeouts()
+        elif key=="criticalBypassDnd" and self.settings.do_not_disturb:
+            self.banners.drop_for_dnd(bool(value))
+
     def shutdown(self):
         self.banners.close_all(); self.audio.shutdown()
