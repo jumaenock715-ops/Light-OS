@@ -1,8 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Session notification history and freedesktop.org notification service."""
+"""Persistent notification history and freedesktop.org notification service."""
 from __future__ import annotations
+
 from datetime import datetime
+import logging
+import os
+from pathlib import Path
+import sqlite3
 from typing import Callable
+
 try:
     import gi
     gi.require_version("Gio", "2.0")
@@ -10,13 +16,86 @@ try:
 except ImportError:
     Gio = GLib = None
 
+LOG = logging.getLogger(__name__)
+
+
+def default_history_path() -> Path:
+    """Return the per-user XDG state location for notification history."""
+    state_home = os.environ.get("XDG_STATE_HOME")
+    base = Path(state_home).expanduser() if state_home else Path.home() / ".local" / "state"
+    return base / "light-os" / "notifications.sqlite3"
+
 
 class NotificationCenter:
-    def __init__(self, limit: int = 100):
+    """Bounded notification history backed by a private, per-user SQLite DB."""
+
+    def __init__(self, limit: int = 100, path: Path | str | None = None):
+        if limit < 1:
+            raise ValueError("notification history limit must be positive")
         self.limit = limit
+        self.path = Path(path).expanduser() if path is not None else default_history_path()
         self.records: dict[int, dict] = {}
-        self.next_id = 1
         self.listeners: list[Callable[[], None]] = []
+        self._db: sqlite3.Connection | None = None
+        self.storage_error: str | None = None
+        self._open_database()
+
+    def _open_database(self) -> None:
+        try:
+            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            try:
+                os.chmod(self.path.parent, 0o700)
+            except OSError:
+                pass
+            self._db = sqlite3.connect(self.path, timeout=5)
+            try:
+                os.chmod(self.path, 0o600)
+            except OSError:
+                pass
+            self._db.execute("""
+                CREATE TABLE IF NOT EXISTS notifications (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    app TEXT NOT NULL,
+                    icon TEXT NOT NULL,
+                    summary TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    created TEXT NOT NULL,
+                    urgency INTEGER NOT NULL DEFAULT 1
+                )
+            """)
+            self._db.execute(
+                "CREATE INDEX IF NOT EXISTS notifications_created ON notifications(id DESC)"
+            )
+            self._db.commit()
+            self._load_history()
+        except (OSError, sqlite3.Error) as error:
+            self.storage_error = str(error)
+            LOG.warning("Notification history is not persistent: %s", error)
+            if self._db is not None:
+                self._db.close()
+                self._db = None
+            self.records.clear()
+
+    def _load_history(self) -> None:
+        if self._db is None:
+            return
+        rows = self._db.execute(
+            "SELECT id, app, icon, summary, body, created, urgency "
+            "FROM notifications ORDER BY id ASC"
+        ).fetchall()
+        self.records = {
+            row[0]: {
+                "id": row[0], "app": row[1], "icon": row[2],
+                "summary": row[3], "body": row[4], "created": row[5],
+                "urgency": row[6], "actions": [], "hints": {},
+            }
+            for row in rows
+        }
+        self._prune_memory()
+
+    def _prune_memory(self) -> None:
+        while len(self.records) > self.limit:
+            self.records.pop(next(iter(self.records)))
 
     def subscribe(self, listener: Callable[[], None]) -> None:
         self.listeners.append(listener)
@@ -25,36 +104,97 @@ class NotificationCenter:
         for listener in list(self.listeners):
             listener()
 
-    def notify(self, app_name, replaces_id, app_icon, summary, body, actions, hints, expire_timeout):
-        notification_id = replaces_id if replaces_id in self.records else self.next_id
-        if notification_id == self.next_id:
-            self.next_id += 1
+    @staticmethod
+    def _urgency(hints) -> int:
         urgency = hints.get("urgency", 1)
         if hasattr(urgency, "unpack"):
             urgency = urgency.unpack()
-        self.records[notification_id] = {
-            "id": notification_id, "app": app_name.strip() or "System",
-            "icon": app_icon, "summary": summary.strip() or "Notification",
-            "body": body.strip(), "actions": list(actions), "hints": dict(hints),
-            "created": datetime.now().astimezone().strftime("%H:%M"),
-            "urgency": int(urgency),
+        try:
+            return max(0, min(2, int(urgency)))
+        except (TypeError, ValueError):
+            return 1
+
+    def notify(self, app_name, replaces_id, app_icon, summary, body, actions, hints, expire_timeout):
+        now = datetime.now().astimezone().isoformat(timespec="seconds")
+        record = {
+            "app": str(app_name).strip() or "System",
+            "icon": str(app_icon or ""),
+            "summary": str(summary).strip() or "Notification",
+            "body": str(body).strip(),
+            "created": now,
+            "urgency": self._urgency(hints),
+            # Runtime-only protocol values are intentionally not serialized.
+            "actions": list(actions),
+            "hints": {},
         }
-        while len(self.records) > self.limit:
-            self.records.pop(next(iter(self.records)))
+        existing_id = int(replaces_id) if replaces_id and int(replaces_id) in self.records else None
+        if self._db is not None:
+            try:
+                with self._db:
+                    if existing_id is not None:
+                        self._db.execute(
+                            "UPDATE notifications SET app=?, icon=?, summary=?, body=?, "
+                            "created=?, urgency=? WHERE id=?",
+                            (record["app"], record["icon"], record["summary"],
+                             record["body"], now, record["urgency"], existing_id),
+                        )
+                        notification_id = existing_id
+                    else:
+                        cursor = self._db.execute(
+                            "INSERT INTO notifications(app, icon, summary, body, created, urgency) "
+                            "VALUES (?, ?, ?, ?, ?, ?)",
+                            (record["app"], record["icon"], record["summary"],
+                             record["body"], now, record["urgency"]),
+                        )
+                        notification_id = int(cursor.lastrowid)
+                    self._db.execute(
+                        "DELETE FROM notifications WHERE id NOT IN "
+                        "(SELECT id FROM notifications ORDER BY id DESC LIMIT ?)",
+                        (self.limit,),
+                    )
+            except sqlite3.Error as error:
+                self.storage_error = str(error)
+                LOG.error("Could not persist notification history: %s", error)
+                # Do not report a notification as stored when its durable write failed.
+                raise RuntimeError("Could not save notification history") from error
+        else:
+            notification_id = existing_id or (max(self.records, default=0) + 1)
+        record["id"] = notification_id
+        self.records[notification_id] = record
+        self.records = dict(sorted(self.records.items()))
+        self._prune_memory()
         self._changed()
         return notification_id
 
     def close(self, notification_id: int) -> bool:
-        if self.records.pop(notification_id, None) is None:
+        if notification_id not in self.records:
             return False
+        if self._db is not None:
+            try:
+                with self._db:
+                    self._db.execute("DELETE FROM notifications WHERE id=?", (notification_id,))
+            except sqlite3.Error as error:
+                self.storage_error = str(error)
+                LOG.error("Could not dismiss persisted notification: %s", error)
+                return False
+        self.records.pop(notification_id, None)
         self._changed()
         return True
 
     def clear(self) -> list[int]:
         removed = list(self.records)
-        if removed:
-            self.records.clear()
-            self._changed()
+        if not removed:
+            return removed
+        if self._db is not None:
+            try:
+                with self._db:
+                    self._db.execute("DELETE FROM notifications")
+            except sqlite3.Error as error:
+                self.storage_error = str(error)
+                LOG.error("Could not clear persisted notification history: %s", error)
+                return []
+        self.records.clear()
+        self._changed()
         return removed
 
     def grouped(self) -> dict[str, list[dict]]:
@@ -62,6 +202,12 @@ class NotificationCenter:
         for item in sorted(self.records.values(), key=lambda n: n["id"], reverse=True):
             groups.setdefault(item["app"], []).append(item)
         return groups
+
+    def close_storage(self) -> None:
+        """Close SQLite cleanly when the session is shutting down."""
+        if self._db is not None:
+            self._db.close()
+            self._db = None
 
 
 class NotificationService:

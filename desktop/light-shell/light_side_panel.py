@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Independent right-edge Quick Settings and notification surface."""
 from __future__ import annotations
+from datetime import datetime
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk
@@ -187,7 +188,11 @@ class SidePanel(Gtk.ApplicationWindow):
                 title = Gtk.Label(label=item["summary"]); title.set_xalign(0)
                 title.set_hexpand(True); title.set_wrap(True); title.add_css_class("notification-title")
                 top.append(title)
-                timestamp = Gtk.Label(label=item["created"]); timestamp.add_css_class("muted-label")
+                try:
+                    created = datetime.fromisoformat(item["created"]).astimezone().strftime("%b %d · %H:%M")
+                except (TypeError, ValueError):
+                    created = item["created"]
+                timestamp = Gtk.Label(label=created); timestamp.add_css_class("muted-label")
                 top.append(timestamp)
                 dismiss = Gtk.Button(label="×"); dismiss.add_css_class("panel-button")
                 dismiss.set_tooltip_text("Dismiss notification")
