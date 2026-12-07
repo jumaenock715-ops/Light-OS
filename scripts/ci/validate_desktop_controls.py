@@ -85,6 +85,23 @@ for fragment in ("_start_window_tracker", "_schedule_window_tracker_retry", "_re
         raise SystemExit(f"Stable window identity integration is missing: {fragment}")
 if '["wlrctl", "toplevel"' in source:
     raise SystemExit("Light Shell must not use wlrctl title/app_id matching for window focus")
+theme = (ROOT / "desktop/light-shell/light_theme.py").read_text(encoding="utf-8")
+for fragment in (
+    "window.launcher-overlay .launcher-app-list",
+    "window.launcher-overlay button.launcher-app-button",
+    "background-color: rgba(19,25,39,0.88)",
+    "box-shadow: 0 18px 56px",
+):
+    if fragment not in theme:
+        raise SystemExit(f"Light OS visual theme is missing required styling: {fragment}")
+for fragment in (
+    'app_list.add_css_class("launcher-app-list")',
+    'row.add_css_class("launcher-app-row")',
+    'button.add_css_class("launcher-app-button")',
+):
+    if fragment not in source:
+        raise SystemExit(f"Launcher widgets are missing their theme classes: {fragment}")
+
 side_panel = (ROOT / "desktop/light-shell/light_side_panel.py").read_text(encoding="utf-8")
 for fragment in ("LayerShell.Edge.RIGHT", "LayerShell.Edge.TOP", "LayerShell.Edge.BOTTOM",
                  "def refresh_notifications", "notification_groups", "Do Not Disturb"):
