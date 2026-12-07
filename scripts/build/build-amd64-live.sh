@@ -46,6 +46,9 @@ else
         ' _ "${REL_GENERATED}" "${REL_INCLUDES}"
 fi
 install -D -m 0644 "${ROOT_DIR}/desktop/light-shell/light_shell.py" "${INCLUDES}/usr/lib/light-os/light_shell.py"
+install -D -m 0644 "${ROOT_DIR}/desktop/light-shell/light_android.py" "${INCLUDES}/usr/lib/light-os/light_android.py"
+install -D -m 0644 "${ROOT_DIR}/desktop/light-shell/light_settings.py" "${INCLUDES}/usr/lib/light-os/light_settings.py"
+install -D -m 0644 "${ROOT_DIR}/desktop/light-shell/light_theme.py" "${INCLUDES}/usr/lib/light-os/light_theme.py"
 install -D -m 0755 "${ROOT_DIR}/desktop/labwc/autostart" "${INCLUDES}/etc/xdg/labwc/autostart"
 install -D -m 0644 "${ROOT_DIR}/desktop/labwc/rc.xml" "${INCLUDES}/etc/xdg/labwc/rc.xml"
 install -D -m 0755 "${ROOT_DIR}/desktop/session/light-session" "${INCLUDES}/usr/bin/light-session"

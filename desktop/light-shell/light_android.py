@@ -1,4 +1,8 @@
-"""Android runtime boundary for Light OS: provider adapter plus session tracking.
+# SPDX-License-Identifier: Apache-2.0
+"""Experimental Android provider adapter and session tracking for Light OS.
+
+This Waydroid adapter is a development boundary, not the complete Ethereal User
+Android environment or a production device-independent Android runtime.
 
 The shell never runs runtime commands itself. Everything goes through an
 AndroidRuntimeAdapter, which is asynchronous: operations return immediately and

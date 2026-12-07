@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compile-check Python source
         run: python3 -m py_compile desktop/light-shell/light_shell.py
+      - name: Run Light OS module tests
+        run: python3 -m unittest discover -s tests -v
       - name: Validate window and workspace integration wiring
         run: python3 scripts/ci/validate_desktop_controls.py
       - name: Compile-check ext-workspace Wayland client

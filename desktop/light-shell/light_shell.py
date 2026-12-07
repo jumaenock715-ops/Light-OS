@@ -17,24 +17,9 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, Gio, GLib, Gtk
 from gi.repository import Gtk4LayerShell as LayerShell
+from light_settings import SessionSettings
+from light_theme import ACCENT_PRESETS, build_css
 
-CSS = """
-window.light-panel { background: transparent; }
-.panel-surface { background: rgba(19,25,39,0.94); color: #f4f6fb; border: 1px solid rgba(255,255,255,0.13); border-radius: 18px; padding: 8px 14px; }
-.panel-button { color: #f4f6fb; background: transparent; border: 0; border-radius: 12px; padding: 8px 13px; min-height: 38px; }
-.panel-button:hover, .panel-button:checked { background: rgba(255,255,255,0.13); }
-.workspace-active { background: rgba(226,176,92,0.30); border: 1px solid rgba(226,176,92,0.75); color: #ffe0a6; font-weight: 700; }
-.window-active { background: rgba(226,176,92,0.24); border: 1px solid rgba(226,176,92,0.65); color: #ffe0a6; }
-.launcher-popover, .quick-popover { background: rgba(19,25,39,0.97); color: #f4f6fb; border: 1px solid rgba(255,255,255,0.15); border-radius: 20px; padding: 18px; }
-.launcher-popover entry { color: #f4f6fb; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 10px; }
-.launcher-popover list, .quick-popover box { background: transparent; }
-.launcher-popover row { border-radius: 10px; padding: 4px; }
-.launcher-popover row:hover { background: rgba(255,255,255,0.10); }
-.title-label { font-size: 17px; font-weight: 700; }
-.muted-label, .status-label { color: #b6c0d2; }
-.status-label { font-size: 12px; }
-.quick-tile { background: rgba(255,255,255,0.10); color: #f4f6fb; border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 12px; min-height: 64px; }
-"""
 
 WORKSPACE_NAME_SLOTS = {
     "lightos-workspace-1": 1,
@@ -78,6 +63,8 @@ class LightShell(Gtk.Application):
     def __init__(self) -> None:
         super().__init__(application_id="org.lightos.LightShell", flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.panel = self.launcher = self.quick = self.app_list = self.search = None
+        self.settings = SessionSettings()
+        self.css_provider: Gtk.CssProvider | None = None
         self.launch_status = self.wifi_button = self.clock_label = None
         self.window_box = self.workspace_box = None
         self.workspace_buttons: dict[int, Gtk.Button] = {}
@@ -154,11 +141,24 @@ class LightShell(Gtk.Application):
         return GLib.SOURCE_REMOVE
 
     def _install_css(self) -> None:
-        provider = Gtk.CssProvider()
-        provider.load_from_data(CSS.encode("utf-8"))
+        self.css_provider = Gtk.CssProvider()
         display = Gdk.Display.get_default()
         if display is not None:
-            Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            Gtk.StyleContext.add_provider_for_display(
+                display, self.css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        self.settings.subscribe(self._on_setting_changed)
+        self._apply_theme()
+
+    def _apply_theme(self) -> None:
+        if self.css_provider is not None:
+            css = build_css(self.settings.dark_mode, self.settings.accent_color)
+            self.css_provider.load_from_data(css.encode("utf-8"))
+
+    def _on_setting_changed(self, key: str, _value) -> None:
+        if key in ("darkMode", "accentColor"):
+            self._apply_theme()
+            self._refresh_theme_controls()
 
     def _layer_window(self, window: Gtk.Window, namespace: str) -> None:
         LayerShell.init_for_window(window)
@@ -892,15 +892,60 @@ class LightShell(Gtk.Application):
                 button.connect("clicked", self._change_volume, command)
                 audio_row.append(button)
             root.append(audio_row)
-            note = Gtk.Label(label="Controls report the live state of host services.")
+            theme_button = Gtk.Button()
+            theme_button.add_css_class("quick-tile")
+            theme_button.connect("clicked", self._toggle_dark_mode)
+            root.append(theme_button)
+
+            accent_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            accent_title = Gtk.Label(label="Accent")
+            accent_title.set_xalign(0)
+            accent_title.set_hexpand(True)
+            accent_row.append(accent_title)
+            swatches = {}
+            for name, color in ACCENT_PRESETS:
+                swatch = Gtk.Button()
+                swatch_label = Gtk.Label()
+                swatch_label.set_markup(f'<span foreground="{color}">●</span>')
+                swatch.set_child(swatch_label)
+                swatch.add_css_class("panel-button")
+                swatch.set_tooltip_text(name)
+                swatch.connect("clicked", self._set_accent, color)
+                accent_row.append(swatch)
+                swatches[color] = swatch
+            root.append(accent_row)
+
+            note = Gtk.Label(label="Host controls show live service state. Appearance is saved for this user.")
             note.set_wrap(True)
             note.set_xalign(0)
             note.add_css_class("status-label")
             root.append(note)
             popover.set_child(root)
             record["quick"], record["wifi_button"] = popover, wifi_button
+            record["theme_button"], record["swatches"] = theme_button, swatches
             if self.quick is None:
                 self.quick, self.wifi_button = popover, wifi_button
+        self._refresh_theme_controls()
+
+    def _refresh_theme_controls(self) -> None:
+        for record in self.panel_records.values():
+            button = record.get("theme_button")
+            if button is not None:
+                mode = "Dark" if self.settings.dark_mode else "Light"
+                button.set_label(f"Appearance   {mode}  ·  Tap to switch")
+            for color, swatch in record.get("swatches", {}).items():
+                if color == self.settings.accent_color:
+                    swatch.add_css_class("window-active")
+                else:
+                    swatch.remove_css_class("window-active")
+
+    def _toggle_dark_mode(self, *_args) -> None:
+        if not self.settings.set_dark_mode(not self.settings.dark_mode):
+            self._show_status("Could not save appearance settings.")
+
+    def _set_accent(self, _button: Gtk.Button, color: str) -> None:
+        if not self.settings.set_accent_color(color):
+            self._show_status("Could not save appearance settings.")
 
     def _refresh_wifi(self) -> bool:
         buttons = [r["wifi_button"] for r in self.panel_records.values() if r.get("wifi_button") is not None]

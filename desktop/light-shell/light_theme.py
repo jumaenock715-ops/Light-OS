@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Pure theme generation for Light Shell: no GTK imports, so it is unit-testable."""
 from __future__ import annotations
 

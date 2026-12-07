@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Persistent, schema-versioned session settings for Light OS."""
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 SCHEMA_VERSION = 2
-DEFAULTS = {"darkMode": True, "accentColor": "#6d4aff", "doNotDisturb": False}
+DEFAULTS = {"darkMode": True, "accentColor": "#e2b05c", "doNotDisturb": False}
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 

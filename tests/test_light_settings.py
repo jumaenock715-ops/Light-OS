@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import json
 import os
 import sys
@@ -19,7 +20,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_defaults_and_persistence(self):
         s = SessionSettings(self.path)
-        self.assertEqual((s.dark_mode, s.accent_color, s.do_not_disturb), (True, "#6d4aff", False))
+        self.assertEqual((s.dark_mode, s.accent_color, s.do_not_disturb), (True, "#e2b05c", False))
         self.assertTrue(s.set_dark_mode(False))
         self.assertTrue(s.set_accent_color("#FF8800"))
         again = SessionSettings(self.path)
@@ -31,7 +32,7 @@ class SettingsTests(unittest.TestCase):
         self.assertFalse(s.set_accent_color("red"))
         self.assertFalse(s.set_accent_color("#12345"))
         self.assertFalse(s.set_dark_mode("yes"))
-        self.assertEqual(s.accent_color, "#6d4aff")
+        self.assertEqual(s.accent_color, "#e2b05c")
 
     def test_corrupt_and_partial_files(self):
         self.path.parent.mkdir(parents=True)
@@ -39,7 +40,7 @@ class SettingsTests(unittest.TestCase):
         self.assertTrue(SessionSettings(self.path).dark_mode)
         self.path.write_text(json.dumps({"schemaVersion": 0, "darkMode": False, "accentColor": "bad"}))
         s = SessionSettings(self.path)
-        self.assertEqual((s.dark_mode, s.accent_color, s.do_not_disturb), (False, "#6d4aff", False))
+        self.assertEqual((s.dark_mode, s.accent_color, s.do_not_disturb), (False, "#e2b05c", False))
 
     def test_failed_write_leaves_state_unchanged(self):
         s = SessionSettings(self.path)
