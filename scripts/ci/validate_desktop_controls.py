@@ -207,7 +207,7 @@ if "test_window_tracker.py" not in smoke_text or "panels=2" not in smoke_text:
 if "dbus-update-activation-environment --systemd" not in (ROOT / "desktop/labwc/autostart").read_text(encoding="utf-8"):
     raise SystemExit("Labwc autostart does not import the Wayland activation environment")
 license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
-if "GNU GENERAL PUBLIC LICENSE" not in license_text or "Version 3" not in license_text:
+if "Apache License" not in license_text or "Version 2.0" not in license_text:
     raise SystemExit("Apache-2.0 license text is missing")
 for path in (ROOT / "desktop/light-shell/light_shell.py", ROOT / "desktop/light-shell/light-toplevels.c",
              ROOT / "scripts/build/compile-wayland-helpers.sh", ROOT / "scripts/ci/test_window_tracker.py"):
