@@ -122,6 +122,7 @@ class AlertAudioTests(unittest.TestCase):
 
     def test_finished_player_is_reaped_before_next_alert(self):
         second = FakeProcess()
+        second.pid = 43211
         with patch("light_alerts.shutil.which", side_effect=self.which), \
              patch("light_alerts.subprocess.Popen", side_effect=[self.process, second]):
             self.assertTrue(self.audio.play(make_notification()))
