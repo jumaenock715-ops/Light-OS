@@ -90,6 +90,9 @@ for fragment in ("LayerShell.Edge.RIGHT", "LayerShell.Edge.TOP", "LayerShell.Edg
                  "def refresh_notifications", "notification_groups", "Do Not Disturb"):
     if fragment not in side_panel:
         raise SystemExit(f"Right-side Control Centre surface is incomplete: {fragment}")
+notification_test = ROOT / "scripts/ci/test_notification_service.py"
+if not notification_test.is_file() or "NOTIFICATION D-BUS TEST PASS" not in notification_test.read_text(encoding="utf-8"):
+    raise SystemExit("Behavioral notification service test is missing")
 notification_service = (ROOT / "desktop/light-shell/light_notifications.py").read_text(encoding="utf-8")
 for fragment in ("org.freedesktop.Notifications", "def _method_call", "def close_notification", "def clear"):
     if fragment not in notification_service:
