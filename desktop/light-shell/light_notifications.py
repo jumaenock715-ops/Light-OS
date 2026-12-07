@@ -3,9 +3,12 @@
 from __future__ import annotations
 from datetime import datetime
 from typing import Callable
-import gi
-gi.require_version("Gio", "2.0")
-from gi.repository import Gio, GLib
+try:
+    import gi
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio, GLib
+except ImportError:
+    Gio = GLib = None
 
 
 class NotificationCenter:
@@ -84,6 +87,8 @@ class NotificationService:
         self.owner_id = 0
         self.connection = None
         self.registration_id = 0
+        if Gio is None:
+            raise RuntimeError("PyGObject is required to run the session notification service")
         self.interface = Gio.DBusNodeInfo.new_for_xml(self.XML).interfaces[0]
 
     def start(self):
@@ -94,9 +99,9 @@ class NotificationService:
 
     def _bus_acquired(self, connection, _name):
         self.connection = connection
-        vtable = Gio.DBusInterfaceVTable(method_call=self._method_call)
         self.registration_id = connection.register_object(
-            "/org/freedesktop/Notifications", self.interface, vtable, None)
+            "/org/freedesktop/Notifications", self.interface,
+            self._method_call, None, None, None)
 
     def _name_lost(self, _connection, _name):
         self.connection = None
@@ -121,7 +126,7 @@ class NotificationService:
                      parameters, invocation, _data):
         args = parameters.unpack()
         if method == "GetCapabilities":
-            invocation.return_value(GLib.Variant("(as)", (["body", "persistence"],)))
+            invocation.return_value(GLib.Variant("(as)", (["body"],)))
         elif method == "GetServerInformation":
             invocation.return_value(GLib.Variant(
                 "(ssss)", ("Light OS", "Light OS Project", "1.0", "1.2")))

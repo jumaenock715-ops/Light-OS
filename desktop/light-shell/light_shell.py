@@ -142,7 +142,7 @@ class LightShell(Gtk.Application):
         if marker:
             try:
                 with open(marker, "w", encoding="utf-8") as result:
-                    result.write(f"panel=constructed\nlauncher=constructed\npanels={len(self.panel_records)}\n")
+                    result.write(f"panel=constructed\\nlauncher=constructed\\nquick-panel=constructed\\nnotifications=constructed\\npanels={len(self.panel_records)}\\n")
             except OSError as exc:
                 print(f"Could not write graphical test marker: {exc}", file=sys.stderr)
         return GLib.SOURCE_REMOVE

@@ -85,6 +85,16 @@ for fragment in ("_start_window_tracker", "_schedule_window_tracker_retry", "_re
         raise SystemExit(f"Stable window identity integration is missing: {fragment}")
 if '["wlrctl", "toplevel"' in source:
     raise SystemExit("Light Shell must not use wlrctl title/app_id matching for window focus")
+side_panel = (ROOT / "desktop/light-shell/light_side_panel.py").read_text(encoding="utf-8")
+for fragment in ("LayerShell.Edge.RIGHT", "LayerShell.Edge.TOP", "LayerShell.Edge.BOTTOM",
+                 "def refresh_notifications", "notification_groups", "Do Not Disturb"):
+    if fragment not in side_panel:
+        raise SystemExit(f"Right-side Control Centre surface is incomplete: {fragment}")
+notification_service = (ROOT / "desktop/light-shell/light_notifications.py").read_text(encoding="utf-8")
+for fragment in ("org.freedesktop.Notifications", "def _method_call", "def close_notification", "def clear"):
+    if fragment not in notification_service:
+        raise SystemExit(f"Session notification service is incomplete: {fragment}")
+
 toplevel_client = (ROOT / "desktop/light-shell/light-toplevels.c").read_text(encoding="utf-8")
 for fragment in ("zwlr_foreign_toplevel_manager_v1_interface", "next_id", "struct window_entry *windows;", "calloc(1, sizeof(*w))", "w->next = s->windows", "while (s.windows)", "free(w)",
                  "w->id = ++s->next_id",
@@ -127,7 +137,7 @@ for fragment in ("workspace_group_outputs", 'data.get("groups", [])',
                  '"launcher": popover', 'record["quick"] = panel', 'SidePanel(', 'self.notification_service.start()', 'def _refresh_bluetooth',
                  'def _toggle_record_popover', 'def _build_launcher', 'def _build_quick_settings',
                  'def _sync_primary_panel_refs',
-                 'record.get("launcher") is not None', 'record.get("quick") is not None', 'LayerShell.Edge.RIGHT', 'org.freedesktop.Notifications', 'def refresh_notifications'):
+                 'record.get("launcher") is not None', 'record.get("quick") is not None'):
 
     if fragment not in source:
         raise SystemExit(f"Light Shell does not expose output-group scope: {fragment}")
