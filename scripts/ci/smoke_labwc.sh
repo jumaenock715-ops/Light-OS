@@ -60,6 +60,8 @@ for _ in $(seq 1 100); do
 done
 [[ -s "${marker}" ]] || { cat "${OUT}/shell.log" >&2; fail "shell never wrote its marker"; }
 grep -q 'panel=constructed' "${marker}" || fail "panel not constructed"
+grep -q 'launcher=visible' "${marker}" || fail "launcher did not become visible"
+grep -q 'launcher-layout=centered-layer' "${marker}" || fail "launcher is not using the centred layer surface"
 grep -q 'quick-panel=constructed' "${marker}" || fail "right-side Control Centre not constructed"
 grep -q 'notifications=constructed' "${marker}" || fail "notification surface not constructed"
 grep -q 'panels=2' "${marker}" || fail "expected a panel surface on both headless monitors"
@@ -74,10 +76,21 @@ light-workspaces | python3 -c 'import json,sys; d=json.load(sys.stdin); assert l
 python3 "${ROOT}/scripts/ci/test_window_tracker.py" || fail "window tracker behavior test failed"
 bash "${ROOT}/scripts/ci/test_session_environment.sh" || fail "session environment behavior test failed"
 
-# Best-effort screenshot; not a pass criterion.
-if command -v grim >/dev/null 2>&1; then
-    grim "${OUT}/screenshot.png" || printf 'warning: grim failed\n' >&2
-fi
+# The visual artifact is part of acceptance: capture the visible production
+# launcher and both monitor panels, rather than only checking construction.
+command -v grim >/dev/null 2>&1 || fail "grim is required for the graphical screenshot"
+grim "${OUT}/screenshot.png" || fail "could not capture the Light Shell screenshot"
+python3 - "${OUT}/screenshot.png" <<'PY'
+import pathlib, struct, sys
+path = pathlib.Path(sys.argv[1])
+data = path.read_bytes()
+if len(data) < 24 or data[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+    raise SystemExit("SMOKE FAIL: screenshot is not a valid PNG")
+width, height = struct.unpack(">II", data[16:24])
+if width < 640 or height < 480:
+    raise SystemExit(f"SMOKE FAIL: screenshot dimensions are too small: {width}x{height}")
+print(f"SCREENSHOT PASS: {width}x{height}, {len(data)} bytes")
+PY
 python3 "${ROOT}/scripts/ci/test_notification_service.py" || fail "notification D-Bus service test failed"
 python3 -m unittest tests.test_light_alerts -v || fail "notification alert policy/audio tests failed"
 printf 'SMOKE PASS\n'

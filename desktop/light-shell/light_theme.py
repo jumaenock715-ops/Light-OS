@@ -37,16 +37,13 @@ _PALETTES = {
 }
 
 _TEMPLATE = Template("""
-window.light-panel, window.light-panel.background { background-color: transparent; }
-window.launcher-overlay, window.launcher-overlay.background { background-color: transparent; }
-.panel-surface { background-color: $surface; color: $text; border: 1px solid $border; border-radius: 18px; padding: 8px 14px; }
-.launcher-card { background-color: $popover; color: $text; border: 1px solid $popover_border; border-radius: 24px; padding: 20px; }
-popover.launcher-popover, popover.launcher-popover > contents { background-color: $popover; color: $text; border: 1px solid $popover_border; border-radius: 24px; }
+window.light-panel { background: transparent; }
+.panel-surface { background: $surface; color: $text; border: 1px solid $border; border-radius: 18px; padding: 8px 14px; }
 .panel-button { color: $text; background: transparent; border: 0; border-radius: 12px; padding: 8px 13px; min-height: 38px; }
 .panel-button:hover, .panel-button:checked { background: $hover; }
 .workspace-active { background: rgba($rgb,$bg_strong); border: 1px solid rgba($rgb,$edge_strong); color: $accent_text; font-weight: 700; }
 .window-active { background: rgba($rgb,$bg_soft); border: 1px solid rgba($rgb,$edge_soft); color: $accent_text; }
-.quick-popover, .light-side-panel { background-color: $popover; color: $text; border: 1px solid $popover_border; border-radius: 24px; padding: 18px; }
+.launcher-popover, .quick-popover, .light-side-panel { background: $popover; color: $text; border: 1px solid $popover_border; border-radius: 24px; padding: 18px; }
 .side-panel-content { background: transparent; color: $text; }
 .settings-expander, .notification-group { background: $field; color: $text; border: 1px solid $field_border; border-radius: 16px; padding: 12px; }
 .notification-card { background: $surface; color: $text; border: 1px solid $border; border-radius: 13px; padding: 12px; }
