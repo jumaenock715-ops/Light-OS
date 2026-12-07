@@ -51,6 +51,26 @@ class NotificationCenterTests(unittest.TestCase):
         self.center.close(999)
         self.assertEqual(self.events, [1])
 
+    def test_dnd_suppresses_normal_alerts_but_retains_history(self):
+        self.center.do_not_disturb = True
+        normal_id = self.center.notify("Mail", 0, "", "Quiet", "Retained", [], {}, -1)
+        self.assertTrue(self.center.records[normal_id]["alert_suppressed"])
+        self.assertIn(normal_id, self.center.records)
+        critical_id = self.center.notify("System", 0, "", "Critical", "Urgent", [], {"urgency": 2}, -1)
+        self.assertFalse(self.center.records[critical_id]["alert_suppressed"])
+
+    def test_action_metadata_is_live_only(self):
+        notification_id = self.center.notify("Mail", 0, "", "New mail", "Read",
+            ["open", "Open", "archive", "Archive"], {}, -1)
+        self.assertEqual(self.center.records[notification_id]["actions"],
+            ["open", "Open", "archive", "Archive"])
+        self.center.close_storage()
+        restored = NotificationCenter(limit=3, path=self.db)
+        try:
+            self.assertEqual(restored.records[notification_id]["actions"], [])
+        finally:
+            restored.close_storage()
+
 
     def test_history_survives_session_restart(self):
         first = self.notify(summary="Keep this after logout")

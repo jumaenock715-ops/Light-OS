@@ -201,5 +201,19 @@ class SidePanel(Gtk.ApplicationWindow):
                 if item["body"]:
                     body = Gtk.Label(label=item["body"]); body.set_xalign(0)
                     body.set_wrap(True); body.add_css_class("notification-body"); card.append(body)
+                actions = item.get("actions") or []
+                if len(actions) >= 2:
+                    action_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+                    for index in range(0, len(actions) - 1, 2):
+                        action_key, action_label = str(actions[index]), str(actions[index + 1])
+                        action_button = Gtk.Button(label=action_label)
+                        action_button.add_css_class("panel-button")
+                        action_button.connect(
+                            "clicked",
+                            lambda _button, nid=item["id"], key=action_key:
+                                self.callbacks["invoke_notification_action"](nid, key),
+                        )
+                        action_row.append(action_button)
+                    card.append(action_row)
                 rows.append(card)
             group.set_child(rows); self.notification_groups.append(group)

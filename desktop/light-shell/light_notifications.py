@@ -38,6 +38,7 @@ class NotificationCenter:
         self.listeners: list[Callable[[], None]] = []
         self._db: sqlite3.Connection | None = None
         self.storage_error: str | None = None
+        self.do_not_disturb = False
         self._open_database()
 
     def _open_database(self) -> None:
@@ -123,6 +124,7 @@ class NotificationCenter:
             "body": str(body).strip(),
             "created": now,
             "urgency": self._urgency(hints),
+            "alert_suppressed": bool(self.do_not_disturb and self._urgency(hints) < 2),
             # Runtime-only protocol values are intentionally not serialized.
             "actions": list(actions),
             "hints": {},
@@ -136,7 +138,7 @@ class NotificationCenter:
                             "UPDATE notifications SET app=?, icon=?, summary=?, body=?, "
                             "created=?, urgency=? WHERE id=?",
                             (record["app"], record["icon"], record["summary"],
-                             record["body"], now, record["urgency"], existing_id),
+                             record["body", "actions"], now, record["urgency"], existing_id),
                         )
                         notification_id = existing_id
                     else:
@@ -226,6 +228,7 @@ class NotificationService:
         <arg direction="out" type="s"/><arg direction="out" type="s"/>
       </method>
       <signal name="NotificationClosed"><arg type="u"/><arg type="u"/></signal>
+      <signal name="ActionInvoked"><arg type="u"/><arg type="s"/></signal>
     </interface></node>"""
 
     def __init__(self, center: NotificationCenter):
@@ -263,6 +266,20 @@ class NotificationService:
     def close_notification(self, notification_id, reason=2):
         if self.center.close(notification_id):
             self._emit_closed(notification_id, reason)
+
+    def invoke_action(self, notification_id: int, action_key: str) -> bool:
+        record = self.center.records.get(int(notification_id))
+        if record is None or not action_key:
+            return False
+        valid_keys = {str(record["actions"][i]) for i in range(0, len(record["actions"]) - 1, 2)}
+        if action_key not in valid_keys:
+            return False
+        if self.connection is not None:
+            self.connection.emit_signal(
+                None, "/org/freedesktop/Notifications",
+                "org.freedesktop.Notifications", "ActionInvoked",
+                GLib.Variant("(us)", (int(notification_id), action_key)))
+        return True
 
     def clear(self):
         for notification_id in self.center.clear():

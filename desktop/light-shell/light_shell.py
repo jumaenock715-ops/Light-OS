@@ -67,6 +67,7 @@ class LightShell(Gtk.Application):
         self.panel = self.launcher = self.quick = self.app_list = self.search = None
         self.settings = SessionSettings()
         self.notification_center = NotificationCenter()
+        self.notification_center.do_not_disturb = self.settings.do_not_disturb
         self.notification_service = NotificationService(self.notification_center)
         self.css_provider: Gtk.CssProvider | None = None
         self.launch_status = self.wifi_button = self.clock_label = None
@@ -164,6 +165,9 @@ class LightShell(Gtk.Application):
 
     def _on_setting_changed(self, key: str, _value) -> None:
         if key in ("darkMode", "accentColor", "doNotDisturb"):
+            if key == "doNotDisturb":
+                self.notification_center.do_not_disturb = bool(_value)
+                self.notification_center._changed()
             self._apply_theme()
             self._refresh_theme_controls()
 
@@ -894,6 +898,7 @@ class LightShell(Gtk.Application):
                 "set_accent": self._set_accent_value,
                 "clear_notifications": self.notification_service.clear,
                 "close_notification": self.notification_service.close_notification,
+                "invoke_notification_action": self.notification_service.invoke_action,
             }
             panel = SidePanel(self, record.get("monitor"), record["connector"],
                               self.settings, self.notification_center, callbacks)
