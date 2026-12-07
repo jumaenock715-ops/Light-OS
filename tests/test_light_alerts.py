@@ -84,13 +84,10 @@ class AlertAudioTests(unittest.TestCase):
         self.sound_dir = Path(self.temp.name) / "sounds"
         self.sound_dir.mkdir()
         (self.sound_dir / "message.oga").write_bytes(b"audio")
-        self.runtime_dir = Path(self.temp.name) / "runtime"
-        self.runtime_dir.mkdir()
         self.now = [10.0]
         self.audio = AlertAudio(
             sound_dir=str(self.sound_dir),
             player="pw-play",
-            runtime_dir=str(self.runtime_dir),
             min_interval=1.0,
             max_concurrent=1,
             clock=lambda: self.now[0],
