@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Independent right-edge Quick Settings and notification surface."""
+from __future__ import annotations
+import gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk
+from gi.repository import Gtk4LayerShell as LayerShell
+
+
+class SidePanel(Gtk.ApplicationWindow):
+    def __init__(self, application, monitor, connector, settings, notifications, callbacks):
+        super().__init__(application=application)
+        self.settings, self.notifications, self.callbacks = settings, notifications, callbacks
+        self.set_title(f"Light OS Control Centre — {connector}")
+        self.set_default_size(390, 820)
+        self.set_size_request(350, 480)
+        self.add_css_class("light-side-panel")
+        LayerShell.init_for_window(self)
+        LayerShell.set_namespace(self, "light-os-control-centre")
+        LayerShell.set_layer(self, LayerShell.Layer.TOP)
+        LayerShell.set_keyboard_mode(self, LayerShell.KeyboardMode.ON_DEMAND)
+        if monitor is not None:
+            LayerShell.set_monitor(self, monitor)
+        for edge in (LayerShell.Edge.RIGHT, LayerShell.Edge.TOP, LayerShell.Edge.BOTTOM):
+            LayerShell.set_anchor(self, edge, True)
+        LayerShell.set_margin(self, LayerShell.Edge.RIGHT, 12)
+        LayerShell.set_margin(self, LayerShell.Edge.TOP, 12)
+        LayerShell.set_margin(self, LayerShell.Edge.BOTTOM, 84)
+        LayerShell.set_exclusive_zone(self, -1)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        root.set_margin_top(22); root.set_margin_bottom(20)
+        root.set_margin_start(18); root.set_margin_end(18)
+        root.add_css_class("side-panel-content")
+        self.set_child(root)
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        title = Gtk.Label(label="Control Centre")
+        title.add_css_class("title-label"); title.set_xalign(0); title.set_hexpand(True)
+        header.append(title)
+        close = Gtk.Button(label="×"); close.add_css_class("panel-button")
+        close.connect("clicked", lambda *_: self.set_visible(False))
+        header.append(close); root.append(header)
+
+        tabs = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.quick_tab = Gtk.ToggleButton(label="Quick Settings")
+        self.notifications_tab = Gtk.ToggleButton(label="Notifications")
+        self.notifications_tab.set_group(self.quick_tab)
+        self.quick_tab.connect("toggled", self._show_tab, True)
+        self.notifications_tab.connect("toggled", self._show_tab, False)
+        tabs.append(self.quick_tab); tabs.append(self.notifications_tab); root.append(tabs)
+        self.quick_view = Gtk.ScrolledWindow()
+        self.quick_view.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        quick_content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.quick_view.set_child(quick_content)
+        self.notifications_view = Gtk.ScrolledWindow()
+        self.notifications_view.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.notification_content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.notifications_view.set_child(self.notification_content)
+        root.append(self.quick_view); root.append(self.notifications_view)
+
+        network = self._expander("Network", "Wi-Fi and wireless connections")
+        self.wifi_button = self._tile("Wi-Fi", lambda *_: callbacks["wifi"]())
+        self.wifi_state = Gtk.Label(label="Checking network state…")
+        self.wifi_state.add_css_class("muted-label")
+        network_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        network_box.append(self.wifi_button); network_box.append(self.wifi_state)
+        network.set_child(network_box); quick_content.append(network)
+
+        bluetooth = self._expander("Bluetooth", "Nearby devices and connections")
+        self.bluetooth_button = self._tile("Bluetooth", lambda *_: callbacks["bluetooth"]())
+        self.bluetooth_state = Gtk.Label(label="Checking Bluetooth state…")
+        self.bluetooth_state.add_css_class("muted-label")
+        bluetooth_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        bluetooth_box.append(self.bluetooth_button); bluetooth_box.append(self.bluetooth_state)
+        bluetooth.set_child(bluetooth_box); quick_content.append(bluetooth)
+
+        sound = self._expander("Sound", "Output volume")
+        sound_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        volume_label = Gtk.Label(label="Volume"); volume_label.set_hexpand(True); volume_label.set_xalign(0)
+        sound_box.append(volume_label)
+        sound_box.append(self._tile("− 5%", lambda *_: callbacks["volume"]("down")))
+        sound_box.append(self._tile("+ 5%", lambda *_: callbacks["volume"]("up")))
+        sound.set_child(sound_box); quick_content.append(sound)
+
+        appearance = self._expander("Appearance", "Theme and accent")
+        appearance_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.theme_button = self._tile("Dark appearance", lambda *_: callbacks["toggle_theme"]())
+        appearance_box.append(self.theme_button)
+        swatches = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        self.swatches = {}
+        from light_theme import ACCENT_PRESETS
+        for name, color in ACCENT_PRESETS:
+            swatch = Gtk.Button(label="●"); swatch.add_css_class("accent-swatch")
+            swatch.set_tooltip_text(name)
+            swatch.connect("clicked", lambda _b, c=color: callbacks["set_accent"](c))
+            swatches.append(swatch); self.swatches[color] = swatch
+        appearance_box.append(swatches); appearance.set_child(appearance_box)
+        quick_content.append(appearance)
+
+        dnd = self._expander("Do Not Disturb", "Silence notification alerts")
+        self.dnd_switch = Gtk.Switch()
+        self.dnd_switch.set_halign(Gtk.Align.START)
+        self.dnd_switch.set_active(settings.do_not_disturb)
+        self.dnd_switch.connect("notify::active", self._dnd_changed)
+        dnd.set_child(self.dnd_switch); quick_content.append(dnd)
+
+        notifications_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        heading = Gtk.Label(label="Recent notifications")
+        heading.add_css_class("section-label"); heading.set_xalign(0); heading.set_hexpand(True)
+        notifications_header.append(heading)
+        clear = Gtk.Button(label="Clear all"); clear.add_css_class("panel-button")
+        clear.connect("clicked", lambda *_: callbacks["clear_notifications"]())
+        notifications_header.append(clear); self.notification_content.append(notifications_header)
+        self.notification_count = Gtk.Label(label="No notifications")
+        self.notification_count.set_xalign(0); self.notification_count.add_css_class("muted-label")
+        self.notification_content.append(self.notification_count)
+        self.notification_groups = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.notification_content.append(self.notification_groups)
+        notifications.subscribe(self.refresh_notifications)
+        self.refresh_settings(); self.refresh_notifications()
+        self.quick_tab.set_active(True)
+        self.set_visible(False)
+
+    def _tile(self, label, callback):
+        button = Gtk.Button(label=label); button.add_css_class("quick-tile")
+        button.set_hexpand(True); button.connect("clicked", callback)
+        return button
+
+    def _expander(self, title, subtitle):
+        expander = Gtk.Expander(label=title); expander.add_css_class("settings-expander")
+        expander.set_tooltip_text(subtitle)
+        return expander
+
+    def _show_tab(self, button, quick):
+        if not button.get_active(): return
+        self.quick_view.set_visible(quick)
+        self.notifications_view.set_visible(not quick)
+        if not quick: self.refresh_notifications()
+
+    def _dnd_changed(self, switch, _param):
+        if not self.settings.set_do_not_disturb(switch.get_active()):
+            switch.set_active(not switch.get_active())
+
+    def set_wifi_state(self, enabled, detail=""):
+        if enabled is None:
+            self.wifi_button.set_label("Wi-Fi unavailable"); self.wifi_button.set_sensitive(False)
+            self.wifi_state.set_text(detail or "NetworkManager unavailable"); return
+        self.wifi_button.set_label(f"Wi-Fi  ·  {'On' if enabled else 'Off'}")
+        self.wifi_button.set_sensitive(True)
+        self.wifi_state.set_text(detail or ("Wireless radio enabled" if enabled else "Wireless radio disabled"))
+
+    def set_bluetooth_state(self, enabled, detail=""):
+        if enabled is None:
+            self.bluetooth_button.set_label("Bluetooth unavailable"); self.bluetooth_button.set_sensitive(False)
+            self.bluetooth_state.set_text(detail or "BlueZ unavailable"); return
+        self.bluetooth_button.set_label(f"Bluetooth  ·  {'On' if enabled else 'Off'}")
+        self.bluetooth_button.set_sensitive(True)
+        self.bluetooth_state.set_text(detail or ("Radio enabled" if enabled else "Radio disabled"))
+
+    def refresh_settings(self):
+        self.theme_button.set_label(f"Appearance  ·  {'Dark' if self.settings.dark_mode else 'Light'}")
+        self.dnd_switch.set_active(self.settings.do_not_disturb)
+        for color, button in self.swatches.items():
+            if color == self.settings.accent_color: button.add_css_class("window-active")
+            else: button.remove_css_class("window-active")
+
+    def refresh_notifications(self):
+        child = self.notification_groups.get_first_child()
+        while child is not None:
+            nxt = child.get_next_sibling(); self.notification_groups.remove(child); child = nxt
+        groups = self.notifications.grouped()
+        total = sum(map(len, groups.values()))
+        self.notification_count.set_text(
+            f"{total} notification{'s' if total != 1 else ''}" +
+            (" · Do Not Disturb is on" if self.settings.do_not_disturb else ""))
+        if not total:
+            empty = Gtk.Label(label="You're all caught up"); empty.add_css_class("empty-state")
+            empty.set_margin_top(32); self.notification_groups.append(empty); return
+        for app, items in groups.items():
+            group = Gtk.Expander(label=f"{app}  ·  {len(items)}")
+            group.add_css_class("notification-group"); group.set_expanded(True)
+            rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+            for item in items:
+                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+                card.add_css_class("notification-card")
+                top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+                title = Gtk.Label(label=item["summary"]); title.set_xalign(0)
+                title.set_hexpand(True); title.set_wrap(True); title.add_css_class("notification-title")
+                top.append(title)
+                timestamp = Gtk.Label(label=item["created"]); timestamp.add_css_class("muted-label")
+                top.append(timestamp)
+                dismiss = Gtk.Button(label="×"); dismiss.add_css_class("panel-button")
+                dismiss.set_tooltip_text("Dismiss notification")
+                dismiss.connect("clicked", lambda _b, n=item["id"]: self.callbacks["close_notification"](n))
+                top.append(dismiss); card.append(top)
+                if item["body"]:
+                    body = Gtk.Label(label=item["body"]); body.set_xalign(0)
+                    body.set_wrap(True); body.add_css_class("notification-body"); card.append(body)
+                rows.append(card)
+            group.set_child(rows); self.notification_groups.append(group)
