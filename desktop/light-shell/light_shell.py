@@ -970,7 +970,7 @@ class LightShell(Gtk.Application):
         self.wifi_refresh_pending = True
         def completed(ok: bool, output: str) -> None:
             self.wifi_refresh_pending = False
-            current = [r["wifi_button"] for r in self.panel_records.values() if r.get("wifi_button") is not None]
+            current = [r["quick"] for r in self.panel_records.values() if r.get("quick") is not None]
             if not ok:
                 for button in current:
                     button.set_wifi_state(None, "NetworkManager did not return Wi-Fi state")
