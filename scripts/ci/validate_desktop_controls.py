@@ -159,7 +159,7 @@ for fragment in ('tuple(sorted(item.get("outputs", [])))', 'connector in item.ge
 
 for fragment in ("run_command(argv: list[str], callback", "GLib.timeout_add(50, poll_process)",
                  '["wpctl", "set-volume", "-l", "1.0"', "Gio.Subprocess.new",
-                 "popover.unparent()", 'item.get("id"), item.get("app_id"), item.get("active")'):
+                 "launcher.unparent()", 'item.get("id"), item.get("app_id"), item.get("active")'):
     if fragment not in source:
         raise SystemExit(f"Light Shell responsiveness/lifecycle fix is missing: {fragment}")
 if "subprocess.run(" in source:

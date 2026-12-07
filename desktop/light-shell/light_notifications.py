@@ -101,7 +101,7 @@ class NotificationService:
         self.connection = connection
         self.registration_id = connection.register_object(
             "/org/freedesktop/Notifications", self.interface,
-            self._method_call, None, None, None)
+            self._method_call, None, None)
 
     def _name_lost(self, _connection, _name):
         self.connection = None
@@ -122,8 +122,8 @@ class NotificationService:
         for notification_id in self.center.clear():
             self._emit_closed(notification_id, 2)
 
-    def _method_call(self, _connection, _sender, _path, _interface, method,
-                     parameters, invocation, _data):
+    def _method_call(self, *args):
+        _connection, _sender, _path, _interface, method, parameters, invocation = args[:7]
         args = parameters.unpack()
         if method == "GetCapabilities":
             invocation.return_value(GLib.Variant("(as)", (["body"],)))
