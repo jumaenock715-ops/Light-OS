@@ -39,7 +39,7 @@ _PALETTES = {
 _TEMPLATE = Template("""
 window.light-panel, window.light-panel.background { background-color: transparent; }
 window.launcher-overlay, window.launcher-overlay.background { background-color: transparent; }
-.panel-surface { background-color: rgba(19,25,39,0.88); color: $text; border: 1px solid $border; border-radius: 28px; padding: 9px 18px; box-shadow: 0 8px 28px rgba(0,0,0,0.30); }
+.panel-surface { background-color: $surface; color: $text; border: 1px solid $border; border-radius: 28px; padding: 9px 18px; box-shadow: 0 8px 28px rgba(0,0,0,0.30); }
 .launcher-card { background-color: $popover; color: $text; border: 1px solid $popover_border; border-radius: 28px; padding: 24px; box-shadow: 0 18px 56px rgba(0,0,0,0.48); }
 popover.launcher-popover, popover.launcher-popover > contents { background-color: $popover; color: $text; border: 1px solid $popover_border; border-radius: 24px; }
 window.launcher-overlay list,
@@ -96,5 +96,6 @@ def build_css(dark: bool, accent: str) -> str:
     palette = dict(_PALETTES[bool(dark)])
     rgb = _rgb(normalize_accent(accent))
     palette["rgb"] = "{},{},{}".format(*rgb)
+    palette["accent"] = normalize_accent(accent)
     palette["accent_text"] = _mix(rgb, palette["mix_target"], palette["mix_amount"])
     return _TEMPLATE.substitute(palette)
