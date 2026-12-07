@@ -64,4 +64,4 @@ Read CONTRIBUTING.md before submitting changes. Security boundaries and threat a
 
 ## License
 
-Project source code is licensed under **GNU GPL version 3 or (at your option) any later version**; see [LICENSE](LICENSE). Third-party components retain their respective notices and licenses.
+Project source code is licensed under **Apache License, Version 2.0**; see [LICENSE](LICENSE). Third-party components retain their respective notices and licenses.

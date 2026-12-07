@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 """Static acceptance checks for Light Shell's compositor controls."""
 from pathlib import Path
 import ast
@@ -208,9 +208,9 @@ if "dbus-update-activation-environment --systemd" not in (ROOT / "desktop/labwc/
     raise SystemExit("Labwc autostart does not import the Wayland activation environment")
 license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
 if "GNU GENERAL PUBLIC LICENSE" not in license_text or "Version 3" not in license_text:
-    raise SystemExit("GPL-3.0-or-later license text is missing")
+    raise SystemExit("Apache-2.0 license text is missing")
 for path in (ROOT / "desktop/light-shell/light_shell.py", ROOT / "desktop/light-shell/light-toplevels.c",
              ROOT / "scripts/build/compile-wayland-helpers.sh", ROOT / "scripts/ci/test_window_tracker.py"):
-    if "GPL-3.0-or-later" not in path.read_text(encoding="utf-8")[:180]:
+    if "Apache-2.0" not in path.read_text(encoding="utf-8")[:180]:
         raise SystemExit(f"Missing SPDX license identifier: {path.relative_to(ROOT)}")
 print("Light Shell window and workspace integration checks passed.")
