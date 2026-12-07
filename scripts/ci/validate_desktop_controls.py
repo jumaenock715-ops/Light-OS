@@ -89,7 +89,7 @@ theme = (ROOT / "desktop/light-shell/light_theme.py").read_text(encoding="utf-8"
 for fragment in (
     "window.launcher-overlay .launcher-app-list",
     "window.launcher-overlay button.launcher-app-button",
-    "background-color: rgba(19,25,39,0.88)",
+    "background-color: $surface",
     "box-shadow: 0 18px 56px",
 ):
     if fragment not in theme:
