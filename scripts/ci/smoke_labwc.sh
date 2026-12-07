@@ -45,6 +45,12 @@ done
 export WAYLAND_DISPLAY=wayland-0
 export GTK_A11Y=none
 
+# Match the production labwc autostart background so screenshot artifacts
+# represent the real Light OS session rather than wlroots' black fallback.
+swaybg -c '#101827' >"${OUT}/swaybg.log" 2>&1 &
+pids+=($!)
+sleep 0.5
+
 # Shell, using its built-in test hook.
 marker="${OUT}/shell.marker"
 rm -f "${marker}"
