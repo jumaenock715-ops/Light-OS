@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Transient notification banners, PipeWire alerts and DND policy."""
 from __future__ import annotations
-import os, re, shutil, signal, subprocess, sys
+import os, re, shutil, signal, subprocess, sys, time
 from dataclasses import dataclass
 from pathlib import Path
 
