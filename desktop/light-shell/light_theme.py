@@ -39,9 +39,23 @@ _PALETTES = {
 _TEMPLATE = Template("""
 window.light-panel, window.light-panel.background { background-color: transparent; }
 window.launcher-overlay, window.launcher-overlay.background { background-color: transparent; }
-.panel-surface { background-color: $surface; color: $text; border: 1px solid $border; border-radius: 18px; padding: 8px 14px; }
-.launcher-card { background-color: $popover; color: $text; border: 1px solid $popover_border; border-radius: 24px; padding: 20px; }
+.panel-surface { background-color: rgba(19,25,39,0.88); color: $text; border: 1px solid $border; border-radius: 28px; padding: 9px 18px; box-shadow: 0 8px 28px rgba(0,0,0,0.30); }
+.launcher-card { background-color: $popover; color: $text; border: 1px solid $popover_border; border-radius: 28px; padding: 24px; box-shadow: 0 18px 56px rgba(0,0,0,0.48); }
 popover.launcher-popover, popover.launcher-popover > contents { background-color: $popover; color: $text; border: 1px solid $popover_border; border-radius: 24px; }
+window.launcher-overlay list,
+window.launcher-overlay listview,
+window.launcher-overlay scrolledwindow,
+window.launcher-overlay viewport,
+window.launcher-overlay .launcher-app-list { background-color: transparent; color: $text; }
+window.launcher-overlay .launcher-app-scroll { background-color: rgba(255,255,255,0.035); border: 1px solid $field_border; border-radius: 18px; padding: 6px; }
+window.launcher-overlay .launcher-app-row { background-color: transparent; color: $text; border: 0; border-radius: 12px; padding: 3px; }
+window.launcher-overlay .launcher-app-row:hover { background-color: $row_hover; }
+window.launcher-overlay button.launcher-app-button { background-color: $field; color: $text; border: 1px solid $field_border; border-radius: 13px; padding: 10px 12px; min-height: 48px; }
+window.launcher-overlay button.launcher-app-button:hover { background-color: $hover; border-color: $accent; }
+window.launcher-overlay label { color: $text; }
+window.launcher-overlay entry { color: $text; background-color: $field; border: 1px solid $field_border; border-radius: 14px; padding: 11px 13px; }
+window.launcher-overlay button.panel-button { color: $text; background-color: transparent; border: 1px solid transparent; border-radius: 13px; }
+window.launcher-overlay button.panel-button:checked { background-color: $field; border-color: $field_border; }
 .panel-button { color: $text; background: transparent; border: 0; border-radius: 12px; padding: 8px 13px; min-height: 38px; }
 .panel-button:hover, .panel-button:checked { background: $hover; }
 .workspace-active { background: rgba($rgb,$bg_strong); border: 1px solid rgba($rgb,$edge_strong); color: $accent_text; font-weight: 700; }

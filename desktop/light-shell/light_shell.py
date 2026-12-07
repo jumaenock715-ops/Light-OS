@@ -384,7 +384,7 @@ class LightShell(Gtk.Application):
 
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
             card.add_css_class("launcher-card")
-            card.set_size_request(460, -1)
+            card.set_size_request(520, -1)
             card.set_halign(Gtk.Align.CENTER)
             card.set_valign(Gtk.Align.CENTER)
             title = Gtk.Label(label="Light OS")
@@ -412,7 +412,9 @@ class LightShell(Gtk.Application):
             scroll.set_min_content_height(340)
             scroll.set_max_content_height(480)
             scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+            scroll.add_css_class("launcher-app-scroll")
             app_list = Gtk.ListBox()
+            app_list.add_css_class("launcher-app-list")
             app_list.set_selection_mode(Gtk.SelectionMode.NONE)
             scroll.set_child(app_list)
             card.append(scroll)
@@ -514,8 +516,9 @@ class LightShell(Gtk.Application):
                     continue
                 matches += 1
                 row = Gtk.ListBoxRow()
+                row.add_css_class("launcher-app-row")
                 button = Gtk.Button()
-                button.add_css_class("panel-button")
+                button.add_css_class("launcher-app-button")
                 line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
                 icon = app.get_icon()
                 if icon is not None:
