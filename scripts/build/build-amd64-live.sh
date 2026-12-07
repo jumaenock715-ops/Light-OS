@@ -60,6 +60,11 @@ install -D -m 0644 "${ROOT_DIR}/desktop/labwc/rc.xml" "${INCLUDES}/etc/xdg/labwc
 install -D -m 0755 "${ROOT_DIR}/desktop/session/light-session" "${INCLUDES}/usr/bin/light-session"
 install -D -m 0755 "${ROOT_DIR}/desktop/session/light-shell" "${INCLUDES}/usr/bin/light-shell"
 install -D -m 0644 "${ROOT_DIR}/desktop/session/light-os.desktop" "${INCLUDES}/usr/share/wayland-sessions/light-os.desktop"
+# Enable the live image user to enter Light OS automatically on tty1.
+install -D -m 0644 "${ROOT_DIR}/desktop/session/autologin.conf" "${INCLUDES}/etc/systemd/system/getty@tty1.service.d/override.conf"
+install -D -m 0644 "${ROOT_DIR}/desktop/session/light-session.sh" "${INCLUDES}/etc/profile.d/light-session.sh"
+# Select the GTK and wlroots portal implementations for the LightOS session.
+install -D -m 0644 "${ROOT_DIR}/desktop/session/lightos-portals.conf" "${INCLUDES}/usr/share/xdg-desktop-portal/portals.conf"
 cd -- "${WORK_DIR}"
 printf '%s\n' '==> Configuring Debian 13 (Trixie) live-build'
 lb config \

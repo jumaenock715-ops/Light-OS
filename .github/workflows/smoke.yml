@@ -1,16 +1,19 @@
 name: Light Shell headless smoke test
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   smoke:
+    name: Boot headless Labwc and verify Light Shell
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Run labwc headless and start Light Shell
+      - name: Run headless graphical session in Debian Trixie
         run: |
           mkdir -p smoke-out
           docker run --rm \
@@ -29,6 +32,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: smoke-out
+          name: light-shell-headless-smoke
           path: smoke-out/
-          if-no-files-found: ignore
+          if-no-files-found: warn

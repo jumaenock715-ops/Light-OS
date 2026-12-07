@@ -26,6 +26,8 @@ The target desktop has a continuous bottom taskbar with centered controls, a tra
 
 The first Light Shell milestone provides a Wayland panel, a centered launcher with persistent Recents, Search and Apps, a live taskbar window list with focus switching, four labwc workspaces, a clock, a terminal shortcut, Wi-Fi control through NetworkManager and volume control through PipeWire. Notifications, full Settings and mobile interaction remain future work.
 
+The AMD64 live image configures automatic login for the `light` live user on tty1 and starts `light-session` from the login profile; SSH and other terminals are excluded. The image installs the GTK/wlroots desktop portal preferences. A headless Labwc/Light Shell smoke test runs in GitHub Actions and uploads its logs and screenshot as an artifact.
+
 ### Ethereal User — Android
 
 The Android environment is planned as a complete session, not simply an Android app launcher. It includes a home screen, app drawer, Android settings, Quick Settings, notifications, navigation and Android application management. Switching back to Linux should not unnecessarily terminate the Android session.

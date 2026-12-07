@@ -150,4 +150,41 @@ for fragment in ("run_command(argv: list[str], callback", "GLib.timeout_add(50, 
         raise SystemExit(f"Light Shell responsiveness/lifecycle fix is missing: {fragment}")
 if "subprocess.run(" in source:
     raise SystemExit("Light Shell must not synchronously run host commands on the GTK thread")
-print("Light Shell window and workspace integration checks passed.")
+
+# Verify uploaded live-session configuration is installed into the image.
+session_dir = ROOT / "desktop/session"
+autologin = (session_dir / "autologin.conf").read_text(encoding="utf-8")
+profile = (session_dir / "light-session.sh").read_text(encoding="utf-8")
+portals = (session_dir / "lightos-portals.conf").read_text(encoding="utf-8")
+for fragment in ("ExecStart=", "--autologin light", "getty"):
+    if fragment not in autologin:
+        raise SystemExit(f"tty1 autologin configuration is incomplete: {fragment}")
+for fragment in ('[ "$(tty 2>/dev/null)" = "/dev/tty1" ]', '[ "$(id -un)" = "light" ]',
+                 '[ -z "${SSH_CONNECTION:-}" ]', "exec light-session"):
+    if fragment not in profile:
+        raise SystemExit(f"tty1 login-session guard is missing: {fragment}")
+if "default=wlr;gtk" not in portals or "FileChooser=gtk" not in portals:
+    raise SystemExit("Light OS portal backend preferences are incomplete")
+for fragment in ("desktop/session/autologin.conf", "etc/systemd/system/getty@tty1.service.d/override.conf",
+                 "desktop/session/light-session.sh", "etc/profile.d/light-session.sh",
+                 "desktop/session/lightos-portals.conf", "usr/share/xdg-desktop-portal/portals.conf"):
+    if fragment not in build_script:
+        raise SystemExit(f"AMD64 image build does not install live-session integration: {fragment}")
+
+smoke = ROOT / "scripts/ci/smoke_labwc.sh"
+workflow = ROOT / ".github/workflows/smoke.yml"
+if not smoke.is_file() or not workflow.is_file():
+    raise SystemExit("Headless smoke test script or active GitHub Actions workflow is missing")
+workflow_text = workflow.read_text(encoding="utf-8")
+smoke_text = smoke.read_text(encoding="utf-8")
+if "bash scripts/ci/smoke_labwc.sh" not in workflow_text:
+    raise SystemExit("Headless smoke workflow does not execute the repository smoke script")
+for fragment in ("LIGHT_OS_TEST_MODE=1", "LIGHT_OS_TEST_MARKER", "panel=constructed", "SMOKE PASS"):
+    if fragment not in smoke_text:
+        raise SystemExit(f"Headless smoke test is missing its acceptance check: {fragment}")
+for stray in ("smoke.yml", "smoke_labwc.sh", "autologin.conf", "light-session.sh", "lightos-portals.conf"):
+    if (ROOT / stray).exists():
+        raise SystemExit(f"Loose root-level integration file remains: {stray}")
+if (ROOT / "GitHub/workflows/smoke.yml").exists():
+    raise SystemExit("Misplaced GitHub workflow remains under GitHub/workflows")
+
