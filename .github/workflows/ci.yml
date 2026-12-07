@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compile-check Python source
-        run: python3 -m py_compile desktop/light-shell/light_shell.py
+        run: python3 -m py_compile desktop/light-shell/light_shell.py desktop/light-shell/light_side_panel.py desktop/light-shell/light_notifications.py
       - name: Run Light OS module tests
         run: python3 -m unittest discover -s tests -v
       - name: Validate window and workspace integration wiring

@@ -60,6 +60,8 @@ for _ in $(seq 1 100); do
 done
 [[ -s "${marker}" ]] || { cat "${OUT}/shell.log" >&2; fail "shell never wrote its marker"; }
 grep -q 'panel=constructed' "${marker}" || fail "panel not constructed"
+grep -q 'quick-panel=constructed' "${marker}" || fail "right-side Control Centre not constructed"
+grep -q 'notifications=constructed' "${marker}" || fail "notification surface not constructed"
 grep -q 'panels=2' "${marker}" || fail "expected a panel surface on both headless monitors"
 
 sleep 3   # let the 2s workspace poll and the window tracker run at least once

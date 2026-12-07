@@ -124,10 +124,10 @@ for fragment in ("workspace_group_outputs", 'data.get("groups", [])',
                  "def _monitors_changed", "LayerShell.set_monitor",
                  "group_for_output", "active_by_group", '"workspace_buttons"',
                  'record["launcher_anchor"]', 'record["quick_anchor"]',
-                 '"launcher": popover', 'record["quick"], record["wifi_button"] = popover',
+                 '"launcher": popover', 'record["quick"] = panel', 'SidePanel(', 'self.notification_service.start()', 'def _refresh_bluetooth',
                  'def _toggle_record_popover', 'def _build_launcher', 'def _build_quick_settings',
                  'def _sync_primary_panel_refs',
-                 'record.get("launcher") is not None', 'record.get("quick") is not None'):
+                 'record.get("launcher") is not None', 'record.get("quick") is not None', 'LayerShell.Edge.RIGHT', 'org.freedesktop.Notifications', 'def refresh_notifications'):
 
     if fragment not in source:
         raise SystemExit(f"Light Shell does not expose output-group scope: {fragment}")

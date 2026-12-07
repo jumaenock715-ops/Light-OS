@@ -43,7 +43,14 @@ window.light-panel { background: transparent; }
 .panel-button:hover, .panel-button:checked { background: $hover; }
 .workspace-active { background: rgba($rgb,$bg_strong); border: 1px solid rgba($rgb,$edge_strong); color: $accent_text; font-weight: 700; }
 .window-active { background: rgba($rgb,$bg_soft); border: 1px solid rgba($rgb,$edge_soft); color: $accent_text; }
-.launcher-popover, .quick-popover { background: $popover; color: $text; border: 1px solid $popover_border; border-radius: 20px; padding: 18px; }
+.launcher-popover, .quick-popover, .light-side-panel { background: $popover; color: $text; border: 1px solid $popover_border; border-radius: 24px; padding: 18px; }
+.side-panel-content { background: transparent; color: $text; }
+.settings-expander, .notification-group { background: $field; color: $text; border: 1px solid $field_border; border-radius: 16px; padding: 12px; }
+.notification-card { background: $surface; color: $text; border: 1px solid $border; border-radius: 13px; padding: 12px; }
+.notification-title { font-weight: 700; }
+.notification-body, .empty-state { color: $muted; }
+.section-label { font-weight: 700; font-size: 14px; }
+.accent-swatch { color: $text; background: $field; border: 1px solid $field_border; border-radius: 10px; padding: 8px; }
 .launcher-popover entry { color: $text; background: $field; border: 1px solid $field_border; border-radius: 12px; padding: 10px; }
 .launcher-popover list, .quick-popover box { background: transparent; }
 .launcher-popover row { border-radius: 10px; padding: 4px; }
