@@ -64,4 +64,4 @@ Read CONTRIBUTING.md before submitting changes. Security boundaries and threat a
 
 ## License
 
-The project license has not yet been selected. Until a license is added, do not assume that this repository grants permission to redistribute or relicense its contents. Third-party components retain their own licenses.
+Project source code is licensed under **GNU GPL version 3 or (at your option) any later version**; see [LICENSE](LICENSE). Third-party components retain their respective notices and licenses.

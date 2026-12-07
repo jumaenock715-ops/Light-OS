@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 #!/usr/bin/env bash
 set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -24,36 +25,26 @@ rm -rf -- "${WORK_DIR}"
 mkdir -p -- "${WORK_DIR}" "${OUTPUT_DIR}"
 rsync -a -- "${CONFIG_DIR}/" "${WORK_DIR}/config/"
 INCLUDES="${WORK_DIR}/config/includes.chroot"
-# Compile a tiny Wayland client against the same ext-workspace protocol labwc exposes.
-PROTOCOL_XML="/usr/share/wayland-protocols/staging/ext-workspace/ext-workspace-v1.xml"
-GENERATED_DIR="${WORK_DIR}/generated-workspace"
+# Compile Wayland helpers in Debian Trixie, never against arbitrary host headers/libraries.
+GENERATED_DIR="${WORK_DIR}/generated-wayland"
 mkdir -p -- "${GENERATED_DIR}" "${INCLUDES}/usr/bin"
-if [[ ! -r "${PROTOCOL_XML}" ]]; then
-    printf 'Missing ext-workspace protocol XML: %s\n' "${PROTOCOL_XML}" >&2
-    exit 1
+if [[ -f /.dockerenv || "${LIGHT_OS_BUILD_CONTAINER:-0}" == "1" ]]; then
+    bash "${ROOT_DIR}/scripts/build/compile-wayland-helpers.sh" "${GENERATED_DIR}" "${INCLUDES}"
+else
+    command -v docker >/dev/null 2>&1 || {
+        printf 'Docker is required to compile Wayland helpers in a Debian Trixie container.\n' >&2
+        exit 2
+    }
+    REL_GENERATED="${GENERATED_DIR#"${ROOT_DIR}/"}"
+    REL_INCLUDES="${INCLUDES#"${ROOT_DIR}/"}"
+    docker run --rm --volume "${ROOT_DIR}:/workspace" --workdir /workspace debian:trixie \
+        bash -euo pipefail -c '
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                gcc libc6-dev libwayland-dev libwayland-bin wayland-protocols
+            bash scripts/build/compile-wayland-helpers.sh "$1" "$2"
+        ' _ "${REL_GENERATED}" "${REL_INCLUDES}"
 fi
-wayland-scanner client-header "${PROTOCOL_XML}" "${GENERATED_DIR}/ext-workspace-v1-client-protocol.h"
-wayland-scanner private-code "${PROTOCOL_XML}" "${GENERATED_DIR}/ext-workspace-v1-protocol.c"
-install -D -m 0755 "${ROOT_DIR}/desktop/light-shell/light-workspaces.c" "${GENERATED_DIR}/light-workspaces.c"
-cc -std=c11 -O2 -Wall -Wextra -Wno-unused-parameter \
-    -I"${GENERATED_DIR}" \
-    "${GENERATED_DIR}/light-workspaces.c" \
-    "${GENERATED_DIR}/ext-workspace-v1-protocol.c" \
-    -lwayland-client -o "${INCLUDES}/usr/bin/light-workspaces"
-# Compile a persistent foreign-toplevel client. Its live protocol handles are
-# unique window identities and focus targets; title/app-id changes cannot retarget it.
-TOPLEVEL_XML="${ROOT_DIR}/desktop/light-shell/protocols/wlr-foreign-toplevel-management-unstable-v1.xml"
-if [[ ! -r "${TOPLEVEL_XML}" ]]; then
-    printf 'Missing foreign-toplevel protocol XML: %s\n' "${TOPLEVEL_XML}" >&2
-    exit 1
-fi
-wayland-scanner client-header "${TOPLEVEL_XML}" "${GENERATED_DIR}/wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
-wayland-scanner private-code "${TOPLEVEL_XML}" "${GENERATED_DIR}/wlr-foreign-toplevel-management-unstable-v1-protocol.c"
-cc -std=c11 -O2 -Wall -Wextra -Wno-unused-parameter \
-    -I"${GENERATED_DIR}" \
-    "${ROOT_DIR}/desktop/light-shell/light-toplevels.c" \
-    "${GENERATED_DIR}/wlr-foreign-toplevel-management-unstable-v1-protocol.c" \
-    -lwayland-client -o "${INCLUDES}/usr/bin/light-toplevels"
 install -D -m 0644 "${ROOT_DIR}/desktop/light-shell/light_shell.py" "${INCLUDES}/usr/lib/light-os/light_shell.py"
 install -D -m 0755 "${ROOT_DIR}/desktop/labwc/autostart" "${INCLUDES}/etc/xdg/labwc/autostart"
 install -D -m 0644 "${ROOT_DIR}/desktop/labwc/rc.xml" "${INCLUDES}/etc/xdg/labwc/rc.xml"

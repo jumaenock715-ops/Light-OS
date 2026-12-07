@@ -41,6 +41,8 @@ jobs:
         run: sh -n desktop/session/light-session desktop/session/light-shell desktop/labwc/autostart
       - name: Check session script variable expansion
         run: python3 -c 'from pathlib import Path; p=Path("desktop/session/light-session").read_text(); assert "\\${" not in p'
+      - name: Exercise session environment setup
+        run: bash scripts/ci/test_session_environment.sh
       - name: Parse labwc XML
         run: python3 -c 'import xml.etree.ElementTree as ET; ET.parse("desktop/labwc/rc.xml")'
   desktop-runtime:
