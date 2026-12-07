@@ -50,9 +50,14 @@ window.launcher-overlay .launcher-app-list { background-color: transparent; colo
 window.launcher-overlay .launcher-app-scroll { background-color: rgba(255,255,255,0.035); border: 1px solid $field_border; border-radius: 18px; padding: 6px; }
 window.launcher-overlay .launcher-app-row { background-color: transparent; color: $text; border: 0; border-radius: 12px; padding: 3px; }
 window.launcher-overlay .launcher-app-row:hover { background-color: $row_hover; }
-window.launcher-overlay button.launcher-app-button { background-color: $field; color: $text; border: 1px solid $field_border; border-radius: 13px; padding: 10px 12px; min-height: 48px; }
-window.launcher-overlay button.launcher-app-button:hover { background-color: $hover; border-color: $accent; }
-window.launcher-overlay label { color: $text; }
+window.launcher-overlay .launcher-app-button,
+window.launcher-overlay button { background: $field; color: $text; border: 1px solid $field_border; border-radius: 14px; padding: 10px 12px; min-height: 48px; }
+window.launcher-overlay .launcher-app-button:hover,
+window.launcher-overlay button:hover { background: $hover; border-color: $accent; }
+window.launcher-overlay label,
+window.launcher-overlay .launcher-app-button label { color: $text; }
+window.launcher-overlay .launcher-app-row { background: transparent; color: $text; }
+window.launcher-overlay .launcher-app-row:hover { background: $row_hover; }
 window.launcher-overlay entry { color: $text; background-color: $field; border: 1px solid $field_border; border-radius: 14px; padding: 11px 13px; }
 window.launcher-overlay button.panel-button { color: $text; background-color: transparent; border: 1px solid transparent; border-radius: 13px; }
 window.launcher-overlay button.panel-button:checked { background-color: $field; border-color: $field_border; }

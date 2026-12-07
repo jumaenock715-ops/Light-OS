@@ -88,8 +88,8 @@ if '["wlrctl", "toplevel"' in source:
 theme = (ROOT / "desktop/light-shell/light_theme.py").read_text(encoding="utf-8")
 for fragment in (
     "window.launcher-overlay .launcher-app-list",
-    "window.launcher-overlay button.launcher-app-button",
-    "background-color: $surface",
+    "window.launcher-overlay .launcher-app-button",
+    "background: $field",
     "box-shadow: 0 18px 56px",
 ):
     if fragment not in theme:
