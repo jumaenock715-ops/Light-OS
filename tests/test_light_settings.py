@@ -25,7 +25,7 @@ class SettingsTests(unittest.TestCase):
         self.assertTrue(s.set_accent_color("#FF8800"))
         again = SessionSettings(self.path)
         self.assertEqual((again.dark_mode, again.accent_color), (False, "#ff8800"))
-        self.assertEqual(json.loads(self.path.read_text())["schemaVersion"], 2)
+        self.assertEqual(json.loads(self.path.read_text())["schemaVersion"], 3)
 
     def test_rejects_invalid(self):
         s = SessionSettings(self.path)
