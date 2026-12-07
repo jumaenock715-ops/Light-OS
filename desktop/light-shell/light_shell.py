@@ -143,12 +143,13 @@ class LightShell(Gtk.Application):
 
     def _open_launcher_for_test(self) -> bool:
         if self.launcher is not None:
-            self.launcher.popup()
+            self.launcher.present()
+            LayerShell.set_keyboard_mode(self.launcher, LayerShell.KeyboardMode.EXCLUSIVE)
         marker = os.environ.get("LIGHT_OS_TEST_MARKER")
         if marker:
             try:
                 with open(marker, "w", encoding="utf-8") as result:
-                    result.write(f"panel=constructed\\nlauncher=constructed\\nquick-panel=constructed\\nnotifications=constructed\\npanels={len(self.panel_records)}\\n")
+                    result.write(f"panel=constructed\\nlauncher=visible\\nlauncher-layout=centered-layer\\nquick-panel=constructed\\nnotifications=constructed\\npanels={len(self.panel_records)}\\n")
             except OSError as exc:
                 print(f"Could not write graphical test marker: {exc}", file=sys.stderr)
         return GLib.SOURCE_REMOVE
@@ -226,16 +227,11 @@ class LightShell(Gtk.Application):
         brand.add_css_class("panel-button")
         brand.set_tooltip_text(f"Light OS · {connector}")
         brand.connect("clicked", lambda *_: self._toggle_record_popover(record, "launcher"))
-        surface.append(brand)
-        left_spacer = Gtk.Box()
-        left_spacer.set_hexpand(True)
-        surface.append(left_spacer)
 
         launcher_button = Gtk.Button(label="●  Apps")
         launcher_button.add_css_class("panel-button")
         launcher_button.set_tooltip_text("Open application launcher")
         launcher_button.connect("clicked", lambda *_: self._toggle_record_popover(record, "launcher"))
-        surface.append(launcher_button)
 
         window_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         window_scroll = Gtk.ScrolledWindow()
@@ -244,12 +240,15 @@ class LightShell(Gtk.Application):
         window_scroll.set_max_content_width(440)
         window_scroll.set_propagate_natural_width(False)
         window_scroll.set_child(window_box)
-        surface.append(window_scroll)
+
+        center_group = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        center_group.set_halign(Gtk.Align.CENTER)
+        center_group.append(launcher_button)
+        center_group.append(window_scroll)
 
         terminal_button = Gtk.Button(label="Terminal")
         terminal_button.add_css_class("panel-button")
         terminal_button.connect("clicked", self._launch_terminal)
-        surface.append(terminal_button)
 
         workspace_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         workspace_box.add_css_class("workspace-controls")
@@ -261,25 +260,31 @@ class LightShell(Gtk.Application):
             button.connect("clicked", self._switch_workspace, number)
             workspace_buttons[number] = button
             workspace_box.append(button)
-        surface.append(workspace_box)
 
-        right_spacer = Gtk.Box()
-        right_spacer.set_hexpand(True)
-        surface.append(right_spacer)
         clock = Gtk.Label(label="")
         clock.add_css_class("muted-label")
-        surface.append(clock)
-
         quick_button = Gtk.Button(label="☷")
         quick_button.add_css_class("panel-button")
         quick_button.set_tooltip_text("Quick Settings")
         quick_button.connect("clicked", lambda *_: self._toggle_record_popover(record, "quick"))
-        surface.append(quick_button)
+
+        end_group = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        end_group.set_halign(Gtk.Align.END)
+        end_group.append(terminal_button)
+        end_group.append(workspace_box)
+        end_group.append(clock)
+        end_group.append(quick_button)
+
+        layout = Gtk.CenterBox()
+        layout.set_hexpand(True)
+        layout.set_start_widget(brand)
+        layout.set_center_widget(center_group)
+        layout.set_end_widget(end_group)
+        surface.set_child(layout)
 
         record.update({
             "workspace_buttons": workspace_buttons, "clock": clock,
-            "window_box": window_box, "launcher_anchor": launcher_button,
-            "quick_anchor": quick_button,
+            "window_box": window_box, "quick_anchor": quick_button,
         })
         self.panel_records[connector] = record
         if len(self.panel_records) == 1:
@@ -296,8 +301,7 @@ class LightShell(Gtk.Application):
                 record = self.panel_records.pop(connector)
                 launcher = record.get("launcher")
                 if launcher is not None:
-                    launcher.popdown()
-                    launcher.unparent()
+                    launcher.close()
                 quick_panel = record.get("quick")
                 if quick_panel is not None:
                     quick_panel.close()
@@ -359,16 +363,34 @@ class LightShell(Gtk.Application):
                 self.search.grab_focus()
 
     def _build_launcher(self) -> None:
-        """Create a launcher popover anchored to every monitor's own panel."""
+        """Build a true centred, monitor-local layer-shell launcher surface."""
         for record in self.panel_records.values():
             if record.get("launcher") is not None:
                 continue
-            popover = self._make_popover(record["launcher_anchor"], "launcher-popover", 440)
-            root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            window = Gtk.ApplicationWindow(application=self)
+            window.set_title("Light OS Launcher")
+            window.set_decorated(False)
+            window.add_css_class("launcher-overlay")
+            LayerShell.init_for_window(window)
+            LayerShell.set_namespace(window, "light-shell-launcher")
+            LayerShell.set_layer(window, LayerShell.Layer.TOP)
+            if record.get("monitor") is not None:
+                LayerShell.set_monitor(window, record["monitor"])
+            for edge in (LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT,
+                         LayerShell.Edge.TOP, LayerShell.Edge.BOTTOM):
+                LayerShell.set_anchor(window, edge, True)
+            LayerShell.set_exclusive_zone(window, -1)
+            LayerShell.set_keyboard_mode(window, LayerShell.KeyboardMode.ON_DEMAND)
+
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            card.add_css_class("launcher-card")
+            card.set_size_request(460, -1)
+            card.set_halign(Gtk.Align.CENTER)
+            card.set_valign(Gtk.Align.CENTER)
             title = Gtk.Label(label="Light OS")
             title.set_xalign(0)
             title.add_css_class("title-label")
-            root.append(title)
+            card.append(title)
             tabs = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
             tab_buttons = {}
             previous = None
@@ -381,11 +403,11 @@ class LightShell(Gtk.Application):
                 button.connect("toggled", self._select_launcher_view, mode, record)
                 tabs.append(button)
                 tab_buttons[mode] = button
-            root.append(tabs)
+            card.append(tabs)
             search = Gtk.SearchEntry()
             search.set_placeholder_text("Find an installed application")
             search.connect("search-changed", self._render_apps)
-            root.append(search)
+            card.append(search)
             scroll = Gtk.ScrolledWindow()
             scroll.set_min_content_height(340)
             scroll.set_max_content_height(480)
@@ -393,18 +415,25 @@ class LightShell(Gtk.Application):
             app_list = Gtk.ListBox()
             app_list.set_selection_mode(Gtk.SelectionMode.NONE)
             scroll.set_child(app_list)
-            root.append(scroll)
+            card.append(scroll)
             status = Gtk.Label(label="Your recently opened applications appear in Recents.")
             status.set_xalign(0)
             status.add_css_class("status-label")
-            root.append(status)
-            popover.set_child(root)
-            record.update({"launcher": popover, "search": search, "app_list": app_list,
+            card.append(status)
+
+            centering = Gtk.CenterBox()
+            centering.set_orientation(Gtk.Orientation.VERTICAL)
+            centering.set_hexpand(True)
+            centering.set_vexpand(True)
+            centering.set_center_widget(card)
+            window.set_child(centering)
+            record.update({"launcher": window, "search": search, "app_list": app_list,
                            "launch_status": status, "tab_buttons": tab_buttons, "view_mode": "apps"})
             if self.launcher is None:
-                self.launcher, self.search, self.app_list = popover, search, app_list
+                self.launcher, self.search, self.app_list = window, search, app_list
                 self.launch_status, self.tab_buttons = status, tab_buttons
             tab_buttons["apps"].set_active(True)
+            window.set_visible(False)
         self._load_recents()
         self._populate_apps()
 
@@ -419,11 +448,12 @@ class LightShell(Gtk.Application):
                 popover.present()
             return
         if popover.get_visible():
-            popover.popdown()
+            LayerShell.set_keyboard_mode(popover, LayerShell.KeyboardMode.ON_DEMAND)
+            popover.set_visible(False)
         else:
-            popover.popup()
-            if key == "launcher":
-                record["search"].grab_focus()
+            LayerShell.set_keyboard_mode(popover, LayerShell.KeyboardMode.EXCLUSIVE)
+            popover.present()
+            record["search"].grab_focus()
 
     def _load_recents(self) -> None:
         try:
@@ -518,7 +548,8 @@ class LightShell(Gtk.Application):
                 self.recent_ids = self.recent_ids[:12]
                 self._save_recents()
             record["launch_status"].set_text(f"Starting {app.get_display_name()}…")
-            record["launcher"].popdown()
+            LayerShell.set_keyboard_mode(record["launcher"], LayerShell.KeyboardMode.ON_DEMAND)
+            record["launcher"].set_visible(False)
         except GLib.Error as exc:
             record["launch_status"].set_text(f"Could not start application: {exc.message}")
 
@@ -535,7 +566,8 @@ class LightShell(Gtk.Application):
         if self.launch_status is not None:
             self.launch_status.set_text(message)
         if self.launcher is not None:
-            self.launcher.popup()
+            self.launcher.present()
+            LayerShell.set_keyboard_mode(self.launcher, LayerShell.KeyboardMode.EXCLUSIVE)
 
     def _switch_workspace(self, _button: Gtk.Button, number: int) -> None:
         # wtype emits an actual virtual-keyboard key press; wlrctl's "type"
