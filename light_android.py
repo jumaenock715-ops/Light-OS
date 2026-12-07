@@ -167,10 +167,6 @@ class WaydroidAdapter(AndroidRuntimeAdapter):
         code, out, _err = self._command(["status"])
         self._set_state(parse_status(out) if code == 0 else "unknown")
         if self._state != "running":
-            with self._lock:
-                had_apps, self._apps = bool(self._apps), []
-            if had_apps:
-                self._emit("applications_changed")
             return
         code, out, _err = self._command(["app", "list"])
         if code != 0:
@@ -271,7 +267,6 @@ class AndroidSessionManager:
     def __init__(self, adapter: AndroidRuntimeAdapter):
         self.adapter = adapter
         self.records: dict[str, SessionRecord] = {}
-        self.last_refusal = ""
         self._listeners: list[Callable[[str, Optional[SessionRecord]], None]] = []
         adapter.subscribe(self._on_adapter_event)
 
@@ -300,7 +295,6 @@ class AndroidSessionManager:
             reason = "The Android runtime is not running."
         record = self.records.get(package)
         if reason:
-            self.last_refusal = reason
             if record is not None:
                 self._set(record, "launch-failed", reason)
             return False

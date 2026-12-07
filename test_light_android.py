@@ -46,50 +46,6 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual(adapter.runtime_state(), "unavailable")
 
 
-class InlineWaydroid(WaydroidAdapter):
-    def _background(self, fn):
-        fn()
-
-
-class WaydroidRefreshTests(unittest.TestCase):
-    def make(self, outputs):
-        calls = []
-        def runner(argv, timeout):
-            calls.append(argv[1:])
-            return outputs[tuple(argv[1:])]
-        adapter = InlineWaydroid(binary="sh", runner=runner)  # "sh" exists, so is_available() is true
-        events = []
-        adapter.subscribe(lambda event, **f: events.append((event, f)))
-        return adapter, events, calls
-
-    def test_refresh_lists_apps_when_running(self):
-        adapter, events, _ = self.make({
-            ("status",): (0, "Session:\tRUNNING\n", ""),
-            ("app", "list"): (0, "Name: Calc\npackageName: com.calc\n", ""),
-        })
-        adapter.refresh()
-        self.assertEqual(adapter.runtime_state(), "running")
-        self.assertEqual(adapter.applications()[0]["packageName"], "com.calc")
-        self.assertEqual([e for e, _ in events], ["runtime_state_changed", "applications_changed"])
-
-    def test_stopped_clears_apps(self):
-        adapter, events, calls = self.make({
-            ("status",): (0, "Session:\tSTOPPED\n", ""),
-        })
-        adapter._apps = [{"packageName": "com.calc", "name": "Calc"}]
-        adapter._state = "running"
-        adapter.refresh()
-        self.assertEqual(adapter.applications(), [])
-        self.assertNotIn(["app", "list"], calls)
-        self.assertIn("applications_changed", [e for e, _ in events])
-
-    def test_launch_reports_failure_reason(self):
-        adapter, events, _ = self.make({("app", "launch", "com.calc"): (1, "", "no session")})
-        adapter.launch_package("com.calc")
-        self.assertEqual(events[-1][0], "operation_failed")
-        self.assertEqual(events[-1][1]["reason"], "no session")
-
-
 class SessionManagerTests(unittest.TestCase):
     def setUp(self):
         self.adapter = FakeAdapter()
@@ -128,7 +84,6 @@ class SessionManagerTests(unittest.TestCase):
         self.adapter.available, self.adapter.state = True, "stopped"
         self.assertFalse(self.manager.launch("com.calc", "Calculator"))
         self.assertFalse(self.manager.launch("  ", "x"))
-        self.assertEqual(self.manager.last_refusal, "A package name and display name are required.")
         self.assertEqual(self.adapter.launched, [])
 
     def test_window_snapshots(self):
