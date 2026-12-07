@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Static acceptance checks for Light Shell's compositor controls."""
 from pathlib import Path
 import ast
@@ -55,7 +56,7 @@ for fragment in ("ext_workspace_manager_v1_interface", "ACTIVE_STATE", "workspac
     if fragment not in workspace_client:
         raise SystemExit(f"Workspace state client is missing required protocol logic: {fragment}")
 build_script = (ROOT / "scripts/build/build-amd64-live.sh").read_text(encoding="utf-8")
-for fragment in ("wayland-scanner client-header", "wayland-scanner private-code", "light-workspaces.c", "-lwayland-client"):
+for fragment in ("compile-wayland-helpers.sh", "light-workspaces.c", "-lwayland-client"):
     if fragment not in build_script:
         raise SystemExit(f"Live image build does not compile workspace helper: {fragment}")
 if "light-workspaces" not in source or "_refresh_workspaces" not in methods:
@@ -150,6 +151,10 @@ for fragment in ("run_command(argv: list[str], callback", "GLib.timeout_add(50, 
         raise SystemExit(f"Light Shell responsiveness/lifecycle fix is missing: {fragment}")
 if "subprocess.run(" in source:
     raise SystemExit("Light Shell must not synchronously run host commands on the GTK thread")
+if "def _build_panel_surface(" not in source:
+    raise SystemExit("Monitor panels must share one panel-surface builder")
+if "def _refresh_window_titles(" not in source:
+    raise SystemExit("Taskbar title changes must update existing window widgets")
 
 # Verify uploaded live-session configuration is installed into the image.
 session_dir = ROOT / "desktop/session"
@@ -185,7 +190,24 @@ for fragment in ("LIGHT_OS_TEST_MODE=1", "LIGHT_OS_TEST_MARKER", "panel=construc
 for stray in ("smoke.yml", "smoke_labwc.sh", "autologin.conf", "light-session.sh", "lightos-portals.conf"):
     if (ROOT / stray).exists():
         raise SystemExit(f"Loose root-level integration file remains: {stray}")
+if "fgets(" in toplevel_client or "read(STDIN_FILENO" not in toplevel_client:
+    raise SystemExit("Window helper must use non-blocking-safe read() input, not fgets() after poll()")
 if (ROOT / "workflows").exists():
     raise SystemExit("Misplaced root-level workflows/ folder remains; workflows belong in .github/workflows/")
 
+if not (ROOT / "scripts/build/compile-wayland-helpers.sh").is_file():
+    raise SystemExit("Debian-container Wayland helper compiler is missing")
+if not (ROOT / "scripts/ci/test_window_tracker.py").is_file():
+    raise SystemExit("Behavioral window tracker test is missing")
+if "test_window_tracker.py" not in smoke_text or "panels=2" not in smoke_text:
+    raise SystemExit("Headless smoke test does not exercise multi-monitor/window behavior")
+if "dbus-update-activation-environment --systemd" not in (ROOT / "desktop/labwc/autostart").read_text(encoding="utf-8"):
+    raise SystemExit("Labwc autostart does not import the Wayland activation environment")
+license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+if "GNU GENERAL PUBLIC LICENSE" not in license_text or "Version 3" not in license_text:
+    raise SystemExit("GPL-3.0-or-later license text is missing")
+for path in (ROOT / "desktop/light-shell/light_shell.py", ROOT / "desktop/light-shell/light-toplevels.c",
+             ROOT / "scripts/build/compile-wayland-helpers.sh", ROOT / "scripts/ci/test_window_tracker.py"):
+    if "GPL-3.0-or-later" not in path.read_text(encoding="utf-8")[:180]:
+        raise SystemExit(f"Missing SPDX license identifier: {path.relative_to(ROOT)}")
 print("Light Shell window and workspace integration checks passed.")

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Boots labwc headless, starts Light Shell, waits for its test marker.
 set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -23,26 +24,14 @@ cleanup() {
 trap cleanup EXIT
 fail() { printf 'SMOKE FAIL: %s\n' "$*" >&2; exit 1; }
 
-# Build the Wayland helpers exactly as the image build does.
-gen="${WORK}/gen"; mkdir -p "${gen}"
-ws_xml=/usr/share/wayland-protocols/staging/ext-workspace/ext-workspace-v1.xml
-tl_xml="${ROOT}/desktop/light-shell/protocols/wlr-foreign-toplevel-management-unstable-v1.xml"
-wayland-scanner client-header "${ws_xml}" "${gen}/ext-workspace-v1-client-protocol.h"
-wayland-scanner private-code  "${ws_xml}" "${gen}/ext-workspace-v1-protocol.c"
-wayland-scanner client-header "${tl_xml}" "${gen}/wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
-wayland-scanner private-code  "${tl_xml}" "${gen}/wlr-foreign-toplevel-management-unstable-v1-protocol.c"
-cc -std=c11 -O2 -Wall -Wextra -Wno-unused-parameter -I"${gen}" \
-    "${ROOT}/desktop/light-shell/light-workspaces.c" "${gen}/ext-workspace-v1-protocol.c" \
-    -lwayland-client -o "${WORK}/bin/light-workspaces"
-cc -std=c11 -O2 -Wall -Wextra -Wno-unused-parameter -I"${gen}" \
-    "${ROOT}/desktop/light-shell/light-toplevels.c" \
-    "${gen}/wlr-foreign-toplevel-management-unstable-v1-protocol.c" \
-    -lwayland-client -o "${WORK}/bin/light-toplevels"
+# Compile using the same Debian Trixie toolchain as the live image build.
+gen="${WORK}/gen"
+bash "${ROOT}/scripts/build/compile-wayland-helpers.sh" "${gen}" "${WORK}/bin"
 
 # Compositor: repo rc.xml, empty autostart (the shell is started below).
 cp "${ROOT}/desktop/labwc/rc.xml" "${WORK}/labwc/rc.xml"
 : > "${WORK}/labwc/autostart"
-export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman
+export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman
 export WLR_LIBINPUT_NO_DEVICES=1 GDK_BACKEND=wayland GSK_RENDERER=cairo
 labwc -C "${WORK}/labwc" >"${OUT}/labwc.log" 2>&1 &
 pids+=($!)
@@ -71,6 +60,7 @@ for _ in $(seq 1 100); do
 done
 [[ -s "${marker}" ]] || { cat "${OUT}/shell.log" >&2; fail "shell never wrote its marker"; }
 grep -q 'panel=constructed' "${marker}" || fail "panel not constructed"
+grep -q 'panels=2' "${marker}" || fail "expected a panel surface on both headless monitors"
 
 sleep 3   # let the 2s workspace poll and the window tracker run at least once
 kill -0 "${shell_pid}" 2>/dev/null || fail "shell died after startup"
@@ -79,6 +69,8 @@ if grep -q 'Traceback' "${OUT}/shell.log"; then
 fi
 light-workspaces | python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d["workspaces"])==4, d' \
     || fail "expected 4 workspaces from the compositor"
+python3 "${ROOT}/scripts/ci/test_window_tracker.py" || fail "window tracker behavior test failed"
+bash "${ROOT}/scripts/ci/test_session_environment.sh" || fail "session environment behavior test failed"
 
 # Best-effort screenshot; not a pass criterion.
 if command -v grim >/dev/null 2>&1; then

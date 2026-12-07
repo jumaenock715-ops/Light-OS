@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <poll.h>
@@ -261,6 +262,8 @@ int main(void) {
         wl_registry_destroy(registry); wl_display_disconnect(s.display); return 3;
     }
     char input[256];
+    size_t input_used = 0;
+    bool dropping_oversized_line = false;
     while (s.running) {
         wl_display_dispatch_pending(s.display);
         wl_display_flush(s.display);
@@ -273,10 +276,31 @@ int main(void) {
         if (fds[0].revents & (POLLERR | POLLHUP | POLLNVAL)) break;
         if (fds[0].revents & POLLIN) if (wl_display_dispatch(s.display) < 0) break;
         if (fds[1].revents & POLLIN) {
-            if (!fgets(input, sizeof(input), stdin)) break;
-            handle_command(&s, input);
+            char chunk[128];
+            ssize_t count = read(STDIN_FILENO, chunk, sizeof(chunk));
+            if (count == 0) break;
+            if (count < 0) {
+                if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) continue;
+                break;
+            }
+            for (ssize_t i = 0; i < count; ++i) {
+                char ch = chunk[i];
+                if (ch == '\\n') {
+                    if (!dropping_oversized_line) {
+                        input[input_used] = '\\0';
+                        handle_command(&s, input);
+                    } else {
+                        fputs("Ignoring oversized window command\\n", stderr);
+                    }
+                    input_used = 0;
+                    dropping_oversized_line = false;
+                } else if (!dropping_oversized_line) {
+                    if (input_used + 1 < sizeof(input)) input[input_used++] = ch;
+                    else { input_used = 0; dropping_oversized_line = true; }
+                }
+            }
         }
-        if (fds[1].revents & (POLLHUP | POLLERR)) break;
+        if (fds[1].revents & (POLLHUP | POLLERR | POLLNVAL)) break;
     }
     while (s.windows) {
         struct window_entry *w = s.windows;

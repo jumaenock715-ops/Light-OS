@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Light OS panel, application launcher and host Quick Settings."""
 from __future__ import annotations
 import json
@@ -147,7 +148,7 @@ class LightShell(Gtk.Application):
         if marker:
             try:
                 with open(marker, "w", encoding="utf-8") as result:
-                    result.write("panel=constructed\nlauncher=constructed\n")
+                    result.write(f"panel=constructed\nlauncher=constructed\npanels={len(self.panel_records)}\n")
             except OSError as exc:
                 print(f"Could not write graphical test marker: {exc}", file=sys.stderr)
         return GLib.SOURCE_REMOVE
@@ -166,98 +167,37 @@ class LightShell(Gtk.Application):
         LayerShell.set_keyboard_mode(window, LayerShell.KeyboardMode.ON_DEMAND)
 
     def _build_panel(self, monitor=None) -> None:
-        self.panel = Gtk.ApplicationWindow(application=self)
-        self.panel.set_title("Light Shell")
-        self.panel.set_default_size(900, 68)
-        self.panel.add_css_class("light-panel")
-        self._layer_window(self.panel, "light-shell-panel")
-        if monitor is not None:
-            LayerShell.set_monitor(self.panel, monitor)
-        for edge in (LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT, LayerShell.Edge.BOTTOM):
-            LayerShell.set_anchor(self.panel, edge, True)
-        LayerShell.set_exclusive_zone(self.panel, 72)
-        surface = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        surface.add_css_class("panel-surface")
-        surface.set_margin_start(12)
-        surface.set_margin_end(12)
-        surface.set_margin_bottom(8)
-        self.panel.set_child(surface)
-        brand = Gtk.Button(label="◈")
-        brand.add_css_class("panel-button")
-        brand.set_tooltip_text("Light OS")
-        brand.connect("clicked", lambda *_: self._toggle_record_popover(record, "launcher"))
-        surface.append(brand)
-        left_spacer = Gtk.Box()
-        left_spacer.set_hexpand(True)
-        surface.append(left_spacer)
-        launcher_button = Gtk.Button(label="●  Apps")
-        launcher_button.add_css_class("panel-button")
-        launcher_button.set_tooltip_text("Open application launcher")
-        launcher_button.connect("clicked", lambda *_: self._toggle_record_popover(record, "launcher"))
-        surface.append(launcher_button)
-        self.window_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
-        self.window_box.set_hexpand(False)
-        window_scroll = Gtk.ScrolledWindow()
-        window_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
-        window_scroll.set_min_content_width(180)
-        window_scroll.set_max_content_width(440)
-        window_scroll.set_propagate_natural_width(False)
-        window_scroll.set_child(self.window_box)
-        surface.append(window_scroll)
-        terminal_button = Gtk.Button(label="Terminal")
-        terminal_button.add_css_class("panel-button")
-        terminal_button.connect("clicked", self._launch_terminal)
-        surface.append(terminal_button)
-        self.workspace_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
-        self.workspace_box.add_css_class("workspace-controls")
-        for number in range(1, 5):
-            workspace_button = Gtk.Button(label=str(number))
-            workspace_button.add_css_class("panel-button")
-            workspace_button.set_tooltip_text(f"Switch to workspace {number}")
-            workspace_button.connect("clicked", self._switch_workspace, number)
-            self.workspace_buttons[number] = workspace_button
-            self.workspace_box.append(workspace_button)
-        surface.append(self.workspace_box)
-        right_spacer = Gtk.Box()
-        right_spacer.set_hexpand(True)
-        surface.append(right_spacer)
-        self.clock_label = Gtk.Label(label="")
-        self.clock_label.add_css_class("muted-label")
-        surface.append(self.clock_label)
-        quick_button = Gtk.Button(label="☷")
-        quick_button.add_css_class("panel-button")
-        quick_button.set_tooltip_text("Quick Settings")
-        quick_button.connect("clicked", lambda *_: self._toggle_record_popover(record, "quick"))
-        surface.append(quick_button)
         connector = monitor.get_connector() if monitor is not None else "default"
-        record = {
-            "panel": self.panel, "monitor": monitor, "connector": connector,
-            "workspace_buttons": self.workspace_buttons, "clock": self.clock_label,
-            "window_box": self.window_box, "launcher_anchor": launcher_button,
-            "quick_anchor": quick_button,
-        }
-        self.panel_records[connector] = record
+        if not connector:
+            connector = f"monitor-{len(self.panel_records) + 1}"
+        self._build_panel_surface(monitor, connector)
 
     def _build_additional_panel(self, monitor) -> None:
         connector = monitor.get_connector() or f"monitor-{len(self.panel_records) + 1}"
         if connector in self.panel_records:
             return
+        self._build_panel_surface(monitor, connector)
+
+    def _build_panel_surface(self, monitor, connector: str) -> None:
+        """Build the same panel surface for every connected monitor."""
         panel = Gtk.ApplicationWindow(application=self)
-        panel.set_title(f"Light Shell — {connector}")
+        panel.set_title("Light Shell" if not self.panel_records else f"Light Shell — {connector}")
         panel.set_default_size(900, 68)
         panel.add_css_class("light-panel")
         self._layer_window(panel, "light-shell-panel")
-        LayerShell.set_monitor(panel, monitor)
+        if monitor is not None:
+            LayerShell.set_monitor(panel, monitor)
         for edge in (LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT, LayerShell.Edge.BOTTOM):
             LayerShell.set_anchor(panel, edge, True)
         LayerShell.set_exclusive_zone(panel, 72)
+
+        record = {"panel": panel, "monitor": monitor, "connector": connector}
         surface = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         surface.add_css_class("panel-surface")
         surface.set_margin_start(12)
         surface.set_margin_end(12)
         surface.set_margin_bottom(8)
         panel.set_child(surface)
-        record = {"connector": connector}
 
         brand = Gtk.Button(label="◈")
         brand.add_css_class("panel-button")
@@ -267,6 +207,7 @@ class LightShell(Gtk.Application):
         left_spacer = Gtk.Box()
         left_spacer.set_hexpand(True)
         surface.append(left_spacer)
+
         launcher_button = Gtk.Button(label="●  Apps")
         launcher_button.add_css_class("panel-button")
         launcher_button.set_tooltip_text("Open application launcher")
@@ -281,38 +222,45 @@ class LightShell(Gtk.Application):
         window_scroll.set_propagate_natural_width(False)
         window_scroll.set_child(window_box)
         surface.append(window_scroll)
+
         terminal_button = Gtk.Button(label="Terminal")
         terminal_button.add_css_class("panel-button")
         terminal_button.connect("clicked", self._launch_terminal)
         surface.append(terminal_button)
+
         workspace_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         workspace_box.add_css_class("workspace-controls")
-        buttons = {}
+        workspace_buttons = {}
         for number in range(1, 5):
             button = Gtk.Button(label=str(number))
             button.add_css_class("panel-button")
             button.set_tooltip_text(f"Switch to workspace {number}")
             button.connect("clicked", self._switch_workspace, number)
-            buttons[number] = button
+            workspace_buttons[number] = button
             workspace_box.append(button)
         surface.append(workspace_box)
+
         right_spacer = Gtk.Box()
         right_spacer.set_hexpand(True)
         surface.append(right_spacer)
         clock = Gtk.Label(label="")
         clock.add_css_class("muted-label")
         surface.append(clock)
+
         quick_button = Gtk.Button(label="☷")
         quick_button.add_css_class("panel-button")
         quick_button.set_tooltip_text("Quick Settings")
         quick_button.connect("clicked", lambda *_: self._toggle_record_popover(record, "quick"))
         surface.append(quick_button)
+
         record.update({
-            "panel": panel, "monitor": monitor, "connector": connector,
-            "workspace_buttons": buttons, "clock": clock, "window_box": window_box,
-            "launcher_anchor": launcher_button, "quick_anchor": quick_button,
+            "workspace_buttons": workspace_buttons, "clock": clock,
+            "window_box": window_box, "launcher_anchor": launcher_button,
+            "quick_anchor": quick_button,
         })
         self.panel_records[connector] = record
+        if len(self.panel_records) == 1:
+            self._sync_primary_panel_refs()
 
     def _monitors_changed(self, model, position, removed, added) -> None:
         present = {}

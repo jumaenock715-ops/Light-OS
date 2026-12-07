@@ -1,5 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
-#!/usr/bin/env bash
+$2# SPDX-License-Identifier: GPL-3.0-or-later
 set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 CONFIG_DIR="${ROOT_DIR}/build/live-build/amd64/config"
