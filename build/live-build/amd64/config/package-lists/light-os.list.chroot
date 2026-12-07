@@ -53,6 +53,7 @@ gir1.2-gtk4layershell-1.0
 libgtk4-layer-shell0
 adwaita-icon-theme
 hicolor-icon-theme
+sound-theme-freedesktop
 fonts-dejavu-core
 
 # Host audio and desktop portals

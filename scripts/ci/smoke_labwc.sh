@@ -79,4 +79,5 @@ if command -v grim >/dev/null 2>&1; then
     grim "${OUT}/screenshot.png" || printf 'warning: grim failed\n' >&2
 fi
 python3 "${ROOT}/scripts/ci/test_notification_service.py" || fail "notification D-Bus service test failed"
+python3 -m unittest tests.test_light_alerts -v || fail "notification alert policy/audio tests failed"
 printf 'SMOKE PASS\n'

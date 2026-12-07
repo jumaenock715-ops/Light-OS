@@ -103,14 +103,39 @@ class SidePanel(Gtk.ApplicationWindow):
         self.sound_switch.set_halign(Gtk.Align.START)
         self.sound_switch.set_active(settings.notification_sounds)
         self.sound_switch.connect("notify::active", self._sound_changed)
-        alerts.set_child(self.sound_switch); quick_content.append(alerts)
+        sound_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        sound_row.append(Gtk.Label(label="Notification sounds"))
+        sound_row.append(self.sound_switch)
+        alerts_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        alerts_box.append(sound_row)
+        timeout_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        timeout_label = Gtk.Label(label="Banner duration")
+        timeout_label.set_hexpand(True); timeout_label.set_xalign(0)
+        timeout_row.append(timeout_label)
+        self.timeout_spin = Gtk.SpinButton.new_with_range(1000, 60000, 1000)
+        self.timeout_spin.set_digits(0)
+        self.timeout_spin.set_value(settings.banner_timeout_ms)
+        self.timeout_spin.connect("value-changed", self._timeout_changed)
+        timeout_row.append(self.timeout_spin)
+        alerts_box.append(timeout_row)
+        alerts.set_child(alerts_box); quick_content.append(alerts)
 
         dnd = self._expander("Do Not Disturb", "Silence notification alerts")
+        dnd_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.dnd_switch = Gtk.Switch()
         self.dnd_switch.set_halign(Gtk.Align.START)
         self.dnd_switch.set_active(settings.do_not_disturb)
         self.dnd_switch.connect("notify::active", self._dnd_changed)
-        dnd.set_child(self.dnd_switch); quick_content.append(dnd)
+        dnd_box.append(self.dnd_switch)
+        self.critical_switch = Gtk.Switch()
+        self.critical_switch.set_halign(Gtk.Align.START)
+        self.critical_switch.set_active(settings.critical_bypass_dnd)
+        self.critical_switch.connect("notify::active", self._critical_changed)
+        critical_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        critical_row.append(Gtk.Label(label="Allow critical alerts"))
+        critical_row.append(self.critical_switch)
+        dnd_box.append(critical_row)
+        dnd.set_child(dnd_box); quick_content.append(dnd)
 
         notifications_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         heading = Gtk.Label(label="Recent notifications")
@@ -153,6 +178,14 @@ class SidePanel(Gtk.ApplicationWindow):
         if not self.settings.set_notification_sounds(switch.get_active()):
             switch.set_active(not switch.get_active())
 
+    def _timeout_changed(self, spin):
+        if not self.settings.set_banner_timeout_ms(int(spin.get_value())):
+            spin.set_value(self.settings.banner_timeout_ms)
+
+    def _critical_changed(self, switch, _param):
+        if not self.settings.set_critical_bypass_dnd(switch.get_active()):
+            switch.set_active(not switch.get_active())
+
     def set_wifi_state(self, enabled, detail=""):
         if enabled is None:
             self.wifi_button.set_label("Wi-Fi unavailable"); self.wifi_button.set_sensitive(False)
@@ -173,6 +206,8 @@ class SidePanel(Gtk.ApplicationWindow):
         self.theme_button.set_label(f"Appearance  ·  {'Dark' if self.settings.dark_mode else 'Light'}")
         self.dnd_switch.set_active(self.settings.do_not_disturb)
         self.sound_switch.set_active(self.settings.notification_sounds)
+        self.timeout_spin.set_value(self.settings.banner_timeout_ms)
+        self.critical_switch.set_active(self.settings.critical_bypass_dnd)
         for color, button in self.swatches.items():
             if color == self.settings.accent_color: button.add_css_class("window-active")
             else: button.remove_css_class("window-active")

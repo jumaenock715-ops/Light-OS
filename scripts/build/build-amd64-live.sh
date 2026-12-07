@@ -51,6 +51,7 @@ install -D -m 0644 "${ROOT_DIR}/desktop/light-shell/light_settings.py" "${INCLUD
 install -D -m 0644 "${ROOT_DIR}/desktop/light-shell/light_theme.py" "${INCLUDES}/usr/lib/light-os/light_theme.py"
 install -D -m 0644 "${ROOT_DIR}/desktop/light-shell/light_side_panel.py" "${INCLUDES}/usr/lib/light-os/light_side_panel.py"
 install -D -m 0644 "${ROOT_DIR}/desktop/light-shell/light_notifications.py" "${INCLUDES}/usr/lib/light-os/light_notifications.py"
+install -D -m 0644 "${ROOT_DIR}/desktop/light-shell/light_alerts.py" "${INCLUDES}/usr/lib/light-os/light_alerts.py"
 install -D -m 0755 "${ROOT_DIR}/desktop/labwc/autostart" "${INCLUDES}/etc/xdg/labwc/autostart"
 install -D -m 0644 "${ROOT_DIR}/desktop/labwc/rc.xml" "${INCLUDES}/etc/xdg/labwc/rc.xml"
 install -D -m 0755 "${ROOT_DIR}/desktop/session/light-session" "${INCLUDES}/usr/bin/light-session"

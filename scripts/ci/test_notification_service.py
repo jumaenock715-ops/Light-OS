@@ -15,6 +15,11 @@ info = connection.call_sync(
     GLib.VariantType.new("(ssss)"), Gio.DBusCallFlags.NONE, 3000, None
 ).unpack()
 assert info[0] == "Light OS", info
+capabilities = connection.call_sync(
+    destination, path, interface, "GetCapabilities", None,
+    GLib.VariantType.new("(as)"), Gio.DBusCallFlags.NONE, 3000, None
+).unpack()[0]
+assert "actions" in capabilities, capabilities
 
 notification_id = connection.call_sync(
     destination, path, interface, "Notify",

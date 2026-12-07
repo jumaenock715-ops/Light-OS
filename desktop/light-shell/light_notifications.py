@@ -40,6 +40,7 @@ class NotificationCenter:
         self._db: sqlite3.Connection | None = None
         self.storage_error: str | None = None
         self.do_not_disturb = False
+        self.critical_bypass_dnd = True
         self._open_database()
 
     def _open_database(self) -> None:
@@ -133,7 +134,7 @@ class NotificationCenter:
             "body": str(body).strip(),
             "created": now,
             "urgency": self._urgency(hints),
-            "alert_suppressed": bool(self.do_not_disturb and self._urgency(hints) < 2),
+            "alert_suppressed": bool(self.do_not_disturb and (self._urgency(hints) < 2 or not self.critical_bypass_dnd)),
             # Runtime-only protocol values are intentionally not serialized.
             "actions": list(actions),
             "hints": {},
@@ -301,6 +302,18 @@ class NotificationService:
                 "org.freedesktop.Notifications", "ActionInvoked",
                 GLib.Variant("(us)", (int(notification_id), action_key)))
         return True
+
+    def stop(self) -> None:
+        if self.owner_id:
+            Gio.bus_unown_name(self.owner_id)
+            self.owner_id = 0
+        if self.connection is not None and self.registration_id:
+            try:
+                self.connection.unregister_object(self.registration_id)
+            except (GLib.Error, TypeError):
+                pass
+        self.connection = None
+        self.registration_id = 0
 
     def clear(self):
         for notification_id in self.center.clear():

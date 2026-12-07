@@ -69,6 +69,7 @@ class LightShell(Gtk.Application):
         self.settings = SessionSettings()
         self.notification_center = NotificationCenter()
         self.notification_center.do_not_disturb = self.settings.do_not_disturb
+        self.notification_center.critical_bypass_dnd = self.settings.critical_bypass_dnd
         self.notification_service = NotificationService(self.notification_center)
         self.alert_runtime = None
         self.css_provider: Gtk.CssProvider | None = None
@@ -172,9 +173,13 @@ class LightShell(Gtk.Application):
                    "bannerTimeoutMs", "criticalBypassDnd", "appNotifications"):
             if key == "doNotDisturb":
                 self.notification_center.do_not_disturb = bool(_value)
+                self.notification_center._changed()
                 if self.alert_runtime is not None:
                     self.alert_runtime.on_dnd_changed(bool(_value))
-                self.notification_center._changed()
+            elif key == "criticalBypassDnd":
+                self.notification_center.critical_bypass_dnd = bool(_value)
+            if self.alert_runtime is not None:
+                self.alert_runtime.on_setting_changed(key, _value)
             self._apply_theme()
             self._refresh_theme_controls()
 
@@ -660,6 +665,11 @@ class LightShell(Gtk.Application):
                     )
 
     def do_shutdown(self) -> None:
+        if self.alert_runtime is not None:
+            self.alert_runtime.shutdown()
+            self.alert_runtime = None
+        self.notification_service.stop()
+        self.notification_center.close_storage()
         tracker = self.window_tracker
         self.window_tracker = None
         if tracker is not None and tracker.poll() is None:
