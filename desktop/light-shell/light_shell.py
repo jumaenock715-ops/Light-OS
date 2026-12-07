@@ -20,6 +20,7 @@ from gi.repository import Gtk4LayerShell as LayerShell
 from light_settings import SessionSettings
 from light_theme import build_css
 from light_notifications import NotificationCenter, NotificationService
+from light_alerts import NotificationAlertRuntime
 from light_side_panel import SidePanel
 
 
@@ -69,6 +70,7 @@ class LightShell(Gtk.Application):
         self.notification_center = NotificationCenter()
         self.notification_center.do_not_disturb = self.settings.do_not_disturb
         self.notification_service = NotificationService(self.notification_center)
+        self.alert_runtime = None
         self.css_provider: Gtk.CssProvider | None = None
         self.launch_status = self.wifi_button = self.clock_label = None
         self.window_box = self.workspace_box = None
@@ -105,6 +107,8 @@ class LightShell(Gtk.Application):
             self.quit()
             return
         self._install_css()
+        self.alert_runtime = NotificationAlertRuntime(self, self.settings, self.notification_center,
+                                                       self.notification_service, LayerShell)
         self.notification_service.start()
         display = Gdk.Display.get_default()
         self.monitor_model = display.get_monitors() if display is not None else None
@@ -164,9 +168,12 @@ class LightShell(Gtk.Application):
             self.css_provider.load_from_data(css.encode("utf-8"))
 
     def _on_setting_changed(self, key: str, _value) -> None:
-        if key in ("darkMode", "accentColor", "doNotDisturb"):
+        if key in ("darkMode", "accentColor", "doNotDisturb", "notificationSounds",
+                   "bannerTimeoutMs", "criticalBypassDnd", "appNotifications"):
             if key == "doNotDisturb":
                 self.notification_center.do_not_disturb = bool(_value)
+                if self.alert_runtime is not None:
+                    self.alert_runtime.on_dnd_changed(bool(_value))
                 self.notification_center._changed()
             self._apply_theme()
             self._refresh_theme_controls()
@@ -1010,6 +1017,13 @@ class LightShell(Gtk.Application):
                 "Could not change volume. Check that PipeWire is running."
             ),
         )
+
+    def do_shutdown(self) -> None:
+        if self.alert_runtime is not None:
+            self.alert_runtime.shutdown()
+            self.alert_runtime = None
+        self.notification_center.close_storage()
+        super().do_shutdown()
 
     def _update_clock(self) -> bool:
         value = datetime.now().astimezone().strftime("%a  %H:%M")

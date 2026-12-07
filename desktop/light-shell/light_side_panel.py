@@ -98,6 +98,13 @@ class SidePanel(Gtk.ApplicationWindow):
         appearance_box.append(swatches); appearance.set_child(appearance_box)
         quick_content.append(appearance)
 
+        alerts = self._expander("Notification alerts", "Control notification sounds")
+        self.sound_switch = Gtk.Switch()
+        self.sound_switch.set_halign(Gtk.Align.START)
+        self.sound_switch.set_active(settings.notification_sounds)
+        self.sound_switch.connect("notify::active", self._sound_changed)
+        alerts.set_child(self.sound_switch); quick_content.append(alerts)
+
         dnd = self._expander("Do Not Disturb", "Silence notification alerts")
         self.dnd_switch = Gtk.Switch()
         self.dnd_switch.set_halign(Gtk.Align.START)
@@ -142,6 +149,10 @@ class SidePanel(Gtk.ApplicationWindow):
         if not self.settings.set_do_not_disturb(switch.get_active()):
             switch.set_active(not switch.get_active())
 
+    def _sound_changed(self, switch, _param):
+        if not self.settings.set_notification_sounds(switch.get_active()):
+            switch.set_active(not switch.get_active())
+
     def set_wifi_state(self, enabled, detail=""):
         if enabled is None:
             self.wifi_button.set_label("Wi-Fi unavailable"); self.wifi_button.set_sensitive(False)
@@ -161,6 +172,7 @@ class SidePanel(Gtk.ApplicationWindow):
     def refresh_settings(self):
         self.theme_button.set_label(f"Appearance  ·  {'Dark' if self.settings.dark_mode else 'Light'}")
         self.dnd_switch.set_active(self.settings.do_not_disturb)
+        self.sound_switch.set_active(self.settings.notification_sounds)
         for color, button in self.swatches.items():
             if color == self.settings.accent_color: button.add_css_class("window-active")
             else: button.remove_css_class("window-active")

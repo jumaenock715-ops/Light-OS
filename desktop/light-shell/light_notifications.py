@@ -36,6 +36,7 @@ class NotificationCenter:
         self.path = Path(path).expanduser() if path is not None else default_history_path()
         self.records: dict[int, dict] = {}
         self.listeners: list[Callable[[], None]] = []
+        self.notification_listeners: list[Callable[[dict], None]] = []
         self._db: sqlite3.Connection | None = None
         self.storage_error: str | None = None
         self.do_not_disturb = False
@@ -101,9 +102,17 @@ class NotificationCenter:
     def subscribe(self, listener: Callable[[], None]) -> None:
         self.listeners.append(listener)
 
+    def subscribe_notifications(self, listener: Callable[[dict], None]) -> None:
+        self.notification_listeners.append(listener)
+
     def _changed(self) -> None:
         for listener in list(self.listeners):
             listener()
+
+    @staticmethod
+    def _hint(hints, key):
+        value = hints.get(key, "") if isinstance(hints, dict) else ""
+        return value.unpack() if hasattr(value, "unpack") else value
 
     @staticmethod
     def _urgency(hints) -> int:
@@ -128,6 +137,11 @@ class NotificationCenter:
             # Runtime-only protocol values are intentionally not serialized.
             "actions": list(actions),
             "hints": {},
+            "expire_timeout": int(expire_timeout) if isinstance(expire_timeout, int) else -1,
+            "desktop_entry": self._hint(hints, "desktop-entry"),
+            "sound_name": self._hint(hints, "sound-name"),
+            "sound_file": self._hint(hints, "sound-file"),
+            "suppress_sound": self._hint(hints, "suppress-sound") is True,
         }
         existing_id = int(replaces_id) if replaces_id and int(replaces_id) in self.records else None
         if self._db is not None:
@@ -166,6 +180,8 @@ class NotificationCenter:
         self.records = dict(sorted(self.records.items()))
         self._prune_memory()
         self._changed()
+        for listener in list(self.notification_listeners):
+            listener(dict(record))
         return notification_id
 
     def close(self, notification_id: int) -> bool:
@@ -262,6 +278,11 @@ class NotificationService:
                 None, "/org/freedesktop/Notifications",
                 "org.freedesktop.Notifications", "NotificationClosed",
                 GLib.Variant("(uu)", (notification_id, reason)))
+
+    def banner_closed(self, notification_id: int, reason: int) -> None:
+        """Signal transient-banner completion without deleting persistent history."""
+        if notification_id in self.center.records:
+            self._emit_closed(notification_id, reason)
 
     def close_notification(self, notification_id, reason=2):
         if self.center.close(notification_id):

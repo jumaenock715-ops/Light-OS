@@ -9,8 +9,13 @@ import tempfile
 from pathlib import Path
 from typing import Callable, Optional
 
-SCHEMA_VERSION = 2
-DEFAULTS = {"darkMode": True, "accentColor": "#e2b05c", "doNotDisturb": False}
+SCHEMA_VERSION = 3
+DEFAULTS = {
+    "darkMode": True, "accentColor": "#e2b05c", "doNotDisturb": False,
+    "notificationSounds": True, "bannerTimeoutMs": 5000,
+    "criticalBypassDnd": True, "appNotifications": {},
+}
+_APP_PREF_KEYS = {"banner", "sound"}
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
@@ -22,6 +27,13 @@ def default_path() -> Path:
 def _valid(key: str, value) -> bool:
     if key == "accentColor":
         return isinstance(value, str) and bool(_HEX.match(value))
+    if key == "bannerTimeoutMs":
+        return isinstance(value, int) and not isinstance(value, bool) and 1000 <= value <= 60000
+    if key == "appNotifications":
+        return isinstance(value, dict) and all(
+            isinstance(app, str) and 0 < len(app) <= 128 and isinstance(prefs, dict)
+            and set(prefs) <= _APP_PREF_KEYS and all(isinstance(v, bool) for v in prefs.values())
+            for app, prefs in value.items())
     return isinstance(value, bool)
 
 
@@ -61,6 +73,23 @@ class SessionSettings:
     @property
     def do_not_disturb(self) -> bool:
         return self._values["doNotDisturb"]
+
+    @property
+    def notification_sounds(self) -> bool:
+        return self._values["notificationSounds"]
+
+    @property
+    def banner_timeout_ms(self) -> int:
+        return self._values["bannerTimeoutMs"]
+
+    @property
+    def critical_bypass_dnd(self) -> bool:
+        return self._values["criticalBypassDnd"]
+
+    def app_notification_prefs(self, app_key: str) -> dict:
+        prefs = {"banner": True, "sound": True}
+        prefs.update(self._values["appNotifications"].get(app_key, {}))
+        return prefs
 
     def _write(self, values: dict) -> bool:
         payload = {"schemaVersion": SCHEMA_VERSION, **values}
@@ -103,3 +132,22 @@ class SessionSettings:
 
     def set_do_not_disturb(self, enabled: bool) -> bool:
         return self._set("doNotDisturb", enabled)
+
+    def set_notification_sounds(self, enabled: bool) -> bool:
+        return self._set("notificationSounds", enabled)
+
+    def set_banner_timeout_ms(self, milliseconds: int) -> bool:
+        return self._set("bannerTimeoutMs", milliseconds)
+
+    def set_critical_bypass_dnd(self, enabled: bool) -> bool:
+        return self._set("criticalBypassDnd", enabled)
+
+    def set_app_notification(self, app_key: str, banner=None, sound=None) -> bool:
+        if not isinstance(app_key, str) or not app_key or len(app_key) > 128:
+            return False
+        prefs = dict(self._values["appNotifications"].get(app_key, {}))
+        if banner is not None:
+            prefs["banner"] = banner
+        if sound is not None:
+            prefs["sound"] = sound
+        return self._set("appNotifications", {**self._values["appNotifications"], app_key: prefs})
