@@ -138,7 +138,7 @@ class NotificationCenter:
                             "UPDATE notifications SET app=?, icon=?, summary=?, body=?, "
                             "created=?, urgency=? WHERE id=?",
                             (record["app"], record["icon"], record["summary"],
-                             record["body", "actions"], now, record["urgency"], existing_id),
+                             record["body"], now, record["urgency"], existing_id),
                         )
                         notification_id = existing_id
                     else:
