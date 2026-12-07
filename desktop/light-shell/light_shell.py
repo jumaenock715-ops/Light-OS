@@ -18,7 +18,9 @@ gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, Gio, GLib, Gtk
 from gi.repository import Gtk4LayerShell as LayerShell
 from light_settings import SessionSettings
-from light_theme import ACCENT_PRESETS, build_css
+from light_theme import build_css
+from light_notifications import NotificationCenter, NotificationService
+from light_side_panel import SidePanel
 
 
 WORKSPACE_NAME_SLOTS = {
@@ -64,6 +66,8 @@ class LightShell(Gtk.Application):
         super().__init__(application_id="org.lightos.LightShell", flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.panel = self.launcher = self.quick = self.app_list = self.search = None
         self.settings = SessionSettings()
+        self.notification_center = NotificationCenter()
+        self.notification_service = NotificationService(self.notification_center)
         self.css_provider: Gtk.CssProvider | None = None
         self.launch_status = self.wifi_button = self.clock_label = None
         self.window_box = self.workspace_box = None
@@ -100,6 +104,7 @@ class LightShell(Gtk.Application):
             self.quit()
             return
         self._install_css()
+        self.notification_service.start()
         display = Gdk.Display.get_default()
         self.monitor_model = display.get_monitors() if display is not None else None
         monitors = []
@@ -120,6 +125,8 @@ class LightShell(Gtk.Application):
         GLib.timeout_add_seconds(15, self._update_clock)
         self._refresh_wifi()
         GLib.timeout_add_seconds(10, self._refresh_wifi)
+        self._refresh_bluetooth()
+        GLib.timeout_add_seconds(15, self._refresh_bluetooth)
         self._start_window_tracker()
         self._refresh_workspaces()
         GLib.timeout_add_seconds(2, self._refresh_workspaces)
@@ -156,7 +163,7 @@ class LightShell(Gtk.Application):
             self.css_provider.load_from_data(css.encode("utf-8"))
 
     def _on_setting_changed(self, key: str, _value) -> None:
-        if key in ("darkMode", "accentColor"):
+        if key in ("darkMode", "accentColor", "doNotDisturb"):
             self._apply_theme()
             self._refresh_theme_controls()
 
@@ -271,11 +278,13 @@ class LightShell(Gtk.Application):
         for connector in list(self.panel_records):
             if connector not in present:
                 record = self.panel_records.pop(connector)
-                for name in ("launcher", "quick"):
-                    popover = record.get(name)
-                    if popover is not None:
-                        popover.popdown()
-                        popover.unparent()
+                launcher = record.get("launcher")
+                if launcher is not None:
+                    launcher.popdown()
+                    launcher.unparent()
+                quick_panel = record.get("quick")
+                if quick_panel is not None:
+                    quick_panel.close()
                 record["panel"].close()
         for connector, monitor in present.items():
             if connector not in self.panel_records:
@@ -386,6 +395,12 @@ class LightShell(Gtk.Application):
     def _toggle_record_popover(self, record: dict, key: str) -> None:
         popover = record.get(key)
         if popover is None:
+            return
+        if key == "quick":
+            if popover.get_visible():
+                popover.set_visible(False)
+            else:
+                popover.present()
             return
         if popover.get_visible():
             popover.popdown()
@@ -867,77 +882,72 @@ class LightShell(Gtk.Application):
             self._show_status(f"Could not focus window {identity}: {exc}")
 
     def _build_quick_settings(self) -> None:
-        """Create a monitor-local Quick Settings surface for every panel."""
+        """Create an independent right-edge Control Centre on each monitor."""
         for record in self.panel_records.values():
             if record.get("quick") is not None:
                 continue
-            popover = self._make_popover(record["quick_anchor"], "quick-popover", 340)
-            root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-            title = Gtk.Label(label="Quick Settings · " + record["connector"])
-            title.set_xalign(0)
-            title.add_css_class("title-label")
-            root.append(title)
-            wifi_button = Gtk.Button()
-            wifi_button.add_css_class("quick-tile")
-            wifi_button.connect("clicked", self._toggle_wifi)
-            root.append(wifi_button)
-            audio_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-            audio_title = Gtk.Label(label="Volume")
-            audio_title.set_xalign(0)
-            audio_title.set_hexpand(True)
-            audio_row.append(audio_title)
-            for label, command in (("−", "down"), ("+", "up")):
-                button = Gtk.Button(label=label)
-                button.add_css_class("quick-tile")
-                button.connect("clicked", self._change_volume, command)
-                audio_row.append(button)
-            root.append(audio_row)
-            theme_button = Gtk.Button()
-            theme_button.add_css_class("quick-tile")
-            theme_button.connect("clicked", self._toggle_dark_mode)
-            root.append(theme_button)
-
-            accent_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-            accent_title = Gtk.Label(label="Accent")
-            accent_title.set_xalign(0)
-            accent_title.set_hexpand(True)
-            accent_row.append(accent_title)
-            swatches = {}
-            for name, color in ACCENT_PRESETS:
-                swatch = Gtk.Button()
-                swatch_label = Gtk.Label()
-                swatch_label.set_markup(f'<span foreground="{color}">●</span>')
-                swatch.set_child(swatch_label)
-                swatch.add_css_class("panel-button")
-                swatch.set_tooltip_text(name)
-                swatch.connect("clicked", self._set_accent, color)
-                accent_row.append(swatch)
-                swatches[color] = swatch
-            root.append(accent_row)
-
-            note = Gtk.Label(label="Host controls show live service state. Appearance is saved for this user.")
-            note.set_wrap(True)
-            note.set_xalign(0)
-            note.add_css_class("status-label")
-            root.append(note)
-            popover.set_child(root)
-            record["quick"], record["wifi_button"] = popover, wifi_button
-            record["theme_button"], record["swatches"] = theme_button, swatches
+            callbacks = {
+                "wifi": self._toggle_wifi,
+                "bluetooth": self._toggle_bluetooth,
+                "volume": self._change_volume_direction,
+                "toggle_theme": self._toggle_dark_mode,
+                "set_accent": self._set_accent_value,
+                "clear_notifications": self.notification_service.clear,
+                "close_notification": self.notification_service.close_notification,
+            }
+            panel = SidePanel(self, record.get("monitor"), record["connector"],
+                              self.settings, self.notification_center, callbacks)
+            record["quick"] = panel
+            record["wifi_button"] = panel.wifi_button
             if self.quick is None:
-                self.quick, self.wifi_button = popover, wifi_button
+                self.quick, self.wifi_button = panel, panel.wifi_button
         self._refresh_theme_controls()
+        self._refresh_wifi()
+        self._refresh_bluetooth()
+
+    def _change_volume_direction(self, direction: str) -> None:
+        self._change_volume(None, direction)
+
+    def _set_accent_value(self, color: str) -> None:
+        if not self.settings.set_accent_color(color):
+            self._show_status("Could not save appearance settings.")
+
+    def _refresh_bluetooth(self) -> bool:
+        panels = [r["quick"] for r in self.panel_records.values() if r.get("quick") is not None]
+        if not panels:
+            return True
+        if not command_exists("bluetoothctl"):
+            for panel in panels:
+                panel.set_bluetooth_state(None, "bluetoothctl is not installed")
+            return True
+        def completed(ok: bool, output: str) -> None:
+            current = [r["quick"] for r in self.panel_records.values() if r.get("quick") is not None]
+            if not ok:
+                for panel in current:
+                    panel.set_bluetooth_state(None, output or "Bluetooth service unavailable")
+                return
+            enabled = "Powered: yes" in output
+            for panel in current:
+                panel.set_bluetooth_state(enabled)
+        run_command(["bluetoothctl", "show"], completed)
+        return True
+
+    def _toggle_bluetooth(self) -> None:
+        def state_received(ok: bool, output: str) -> None:
+            if not ok:
+                self._show_status("Could not read Bluetooth state.")
+                return
+            target = "off" if "Powered: yes" in output else "on"
+            run_command(["bluetoothctl", "power", target],
+                        lambda success, _out: self._refresh_bluetooth() if success else
+                        self._show_status("Could not change Bluetooth power state."))
+        run_command(["bluetoothctl", "show"], state_received)
 
     def _refresh_theme_controls(self) -> None:
         for record in self.panel_records.values():
-            button = record.get("theme_button")
-            if button is not None:
-                mode = "Dark" if self.settings.dark_mode else "Light"
-                button.set_label(f"Appearance   {mode}  ·  Tap to switch")
-            for color, swatch in record.get("swatches", {}).items():
-                if color == self.settings.accent_color:
-                    swatch.add_css_class("window-active")
-                else:
-                    swatch.remove_css_class("window-active")
+            panel = record.get("quick")
+            if panel is not None:
+                panel.refresh_settings()
 
     def _toggle_dark_mode(self, *_args) -> None:
         if not self.settings.set_dark_mode(not self.settings.dark_mode):
@@ -948,13 +958,12 @@ class LightShell(Gtk.Application):
             self._show_status("Could not save appearance settings.")
 
     def _refresh_wifi(self) -> bool:
-        buttons = [r["wifi_button"] for r in self.panel_records.values() if r.get("wifi_button") is not None]
+        buttons = [r["quick"] for r in self.panel_records.values() if r.get("quick") is not None]
         if not buttons:
             return True
         if not command_exists("nmcli"):
             for button in buttons:
-                button.set_label("Wi-Fi unavailable: nmcli missing")
-                button.set_sensitive(False)
+                button.set_wifi_state(None, "nmcli is not installed")
             return True
         if self.wifi_refresh_pending:
             return True
@@ -964,13 +973,11 @@ class LightShell(Gtk.Application):
             current = [r["wifi_button"] for r in self.panel_records.values() if r.get("wifi_button") is not None]
             if not ok:
                 for button in current:
-                    button.set_label("Wi-Fi status unavailable")
-                    button.set_sensitive(False)
+                    button.set_wifi_state(None, "NetworkManager did not return Wi-Fi state")
                 return
             enabled = output.strip().upper() == "ENABLED"
             for button in current:
-                button.set_label(f"Wi-Fi   {'On' if enabled else 'Off'}  ·  Tap to toggle")
-                button.set_sensitive(True)
+                button.set_wifi_state(enabled)
         run_command(["nmcli", "-t", "-f", "WIFI", "general"], completed)
         return True
 
