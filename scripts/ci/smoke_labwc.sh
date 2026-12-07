@@ -14,7 +14,7 @@ mkdir -p "${OUT}" "${WORK}/bin" "${WORK}/labwc" "${WORK}/run"
 chmod 700 "${WORK}/run"
 export XDG_RUNTIME_DIR="${WORK}/run"
 export XDG_STATE_HOME="${WORK}/state"
-export PATH="${WORK}/bin:${PATH}"
+export PATH="${WORK}/usr/bin:${WORK}/bin:${PATH}"
 
 pids=()
 cleanup() {
@@ -26,7 +26,7 @@ fail() { printf 'SMOKE FAIL: %s\n' "$*" >&2; exit 1; }
 
 # Compile using the same Debian Trixie toolchain as the live image build.
 gen="${WORK}/gen"
-bash "${ROOT}/scripts/build/compile-wayland-helpers.sh" "${gen}" "${WORK}/bin"
+bash "${ROOT}/scripts/build/compile-wayland-helpers.sh" "${gen}" "${WORK}"
 
 # Compositor: repo rc.xml, empty autostart (the shell is started below).
 cp "${ROOT}/desktop/labwc/rc.xml" "${WORK}/labwc/rc.xml"

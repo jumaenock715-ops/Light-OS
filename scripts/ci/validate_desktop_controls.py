@@ -56,9 +56,12 @@ for fragment in ("ext_workspace_manager_v1_interface", "ACTIVE_STATE", "workspac
     if fragment not in workspace_client:
         raise SystemExit(f"Workspace state client is missing required protocol logic: {fragment}")
 build_script = (ROOT / "scripts/build/build-amd64-live.sh").read_text(encoding="utf-8")
-for fragment in ("compile-wayland-helpers.sh", "light-workspaces.c", "-lwayland-client"):
-    if fragment not in build_script:
-        raise SystemExit(f"Live image build does not compile workspace helper: {fragment}")
+helper_build_script = (ROOT / "scripts/build/compile-wayland-helpers.sh").read_text(encoding="utf-8")
+if "compile-wayland-helpers.sh" not in build_script:
+    raise SystemExit("Live image build does not call the isolated helper compiler")
+for fragment in ("wayland-scanner client-header", "light-workspaces.c", "light-toplevels.c", "-lwayland-client"):
+    if fragment not in helper_build_script:
+        raise SystemExit(f"Debian helper compiler is missing: {fragment}")
 if "light-workspaces" not in source or "_refresh_workspaces" not in methods:
     raise SystemExit("Light Shell does not consume compositor workspace state")
 for fragment in ("workspace-identities.json", "self.workspace_slots.get(identity_key, 0)",

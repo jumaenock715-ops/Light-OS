@@ -112,7 +112,13 @@ def on_readable(fd, condition):
 GLib.io_add_watch(helper.stdout.fileno(), GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, on_readable)
 first.present()
 second.present()
-GLib.timeout_add(400, rename_first)
+def wait_for_initial_windows():
+    global stage
+    if stage == "discover" and ids.get("Light OS Test Window A") and ids.get("Light OS Test Window B"):
+        stage = "renaming"
+        GLib.timeout_add(400, rename_first)
+    return GLib.SOURCE_CONTINUE
+GLib.timeout_add(100, wait_for_initial_windows)
 GLib.timeout_add_seconds(25, lambda: fail(f"timed out during {stage}"))
 try:
     loop.run()
