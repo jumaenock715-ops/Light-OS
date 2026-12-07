@@ -289,7 +289,7 @@ class NotificationService:
         _connection, _sender, _path, _interface, method, parameters, invocation = args[:7]
         args = parameters.unpack()
         if method == "GetCapabilities":
-            invocation.return_value(GLib.Variant("(as)", (["body"],)))
+            invocation.return_value(GLib.Variant("(as)", (["body", "actions"],)))
         elif method == "GetServerInformation":
             invocation.return_value(GLib.Variant(
                 "(ssss)", ("Light OS", "Light OS Project", "1.0", "1.2")))
