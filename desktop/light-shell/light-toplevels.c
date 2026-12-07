@@ -285,12 +285,12 @@ int main(void) {
             }
             for (ssize_t i = 0; i < count; ++i) {
                 char ch = chunk[i];
-                if (ch == '\\n') {
+                if (ch == '\n') {
                     if (!dropping_oversized_line) {
-                        input[input_used] = '\\0';
+                        input[input_used] = '\0';
                         handle_command(&s, input);
                     } else {
-                        fputs("Ignoring oversized window command\\n", stderr);
+                        fputs("Ignoring oversized window command\n", stderr);
                     }
                     input_used = 0;
                     dropping_oversized_line = false;

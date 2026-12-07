@@ -38,7 +38,7 @@ def fail(message):
     return GLib.SOURCE_REMOVE
 
 def command(action, identity):
-    helper.stdin.write(f"{action} {identity}\\n".encode())
+    helper.stdin.write(f"{action} {identity}\n".encode())
     helper.stdin.flush()
 
 def rename_first():
@@ -100,8 +100,8 @@ def on_readable(fd, condition):
     if not chunk:
         return fail("window tracker helper closed its output")
     buffer.extend(chunk)
-    while b"\\n" in buffer:
-        line, _, remainder = buffer.partition(b"\\n")
+    while b"\n" in buffer:
+        line, _, remainder = buffer.partition(b"\n")
         buffer[:] = remainder
         try:
             on_event(json.loads(line))
