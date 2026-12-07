@@ -1,6 +1,6 @@
 # Light OS — System Architecture
 
-**Status:** The Linux foundation and first Light Shell prototype are implemented in source. Runtime and hardware validation remain pending.
+**Status:** The Linux foundation and first Light Shell prototype are implemented. Headless Labwc/GTK integration tests pass in CI; physical-machine boot, hardware behaviour and real portal/user-service activation remain pending.
 
 ## 1. System model
 
@@ -43,7 +43,7 @@ Current implementation direction:
 
 The compositor is separate from Light Shell. A shell crash must not require replacing the compositor or rebooting the host.
 
-The current shell source also includes a taskbar window list/focus action with active-window highlighting, four workspace shortcuts, a protocol-based active-workspace indicator, and persistent Recents. These are source-level implementations; live labwc behaviour remains unverified. Window-to-workspace membership is not implemented.
+The current shell includes a stable-ID taskbar window list, title refresh, focus and window-state actions, per-output panel surfaces, four workspace shortcuts, a protocol-based active-workspace indicator, and persistent Recents. Headless CI verifies two panel surfaces and exercises live GTK windows through the compositor; physical display hotplug and hardware behaviour remain pending. Window-to-workspace membership is not implemented.
 
 ## 3. Normal User session
 

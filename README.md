@@ -26,7 +26,7 @@ The target desktop has a continuous bottom taskbar with centered controls, a tra
 
 The first Light Shell milestone provides a Wayland panel, a centered launcher with persistent Recents, Search and Apps, a live taskbar window list with focus switching, four labwc workspaces, a clock, a terminal shortcut, Wi-Fi control through NetworkManager and volume control through PipeWire. Notifications, full Settings and mobile interaction remain future work.
 
-The AMD64 live image configures automatic login for the `light` live user on tty1 and starts `light-session` from the login profile; SSH and other terminals are excluded. The image installs the GTK/wlroots desktop portal preferences. A headless Labwc/Light Shell smoke test runs in GitHub Actions and uploads its logs and screenshot as an artifact.
+The AMD64 live image configures automatic login for the `light` live user on tty1 and starts `light-session` from the login profile; SSH and other terminals are excluded. The image installs the GTK/wlroots desktop portal preferences. Labwc autostart imports Wayland and XDG session variables into D-Bus activation and the systemd user manager. GitHub Actions runs a two-output headless Labwc test that exercises live window title updates, focus, minimize, restore, maximize and close, as well as session-environment setup. Physical-machine boot, portal activation and hardware validation remain pending.
 
 ### Ethereal User — Android
 
@@ -51,8 +51,8 @@ The GTK/labwc combination is the first desktop implementation choice. It does no
 |---|---|
 | Project and architecture foundation | Implemented |
 | Debian AMD64 base image configuration | Implemented; physical-machine boot test pending |
-| Wayland compositor and Light Shell prototype | Implemented in source; runtime validation pending |
-| Window focus switching and four workspaces | Implemented in source; runtime validation pending |
+| Wayland compositor and Light Shell prototype | Headless Labwc/GTK integration verified in CI; physical-machine validation pending |
+| Window title updates, focus and window-state actions | Verified against live GTK windows under headless Labwc CI |
 | Full desktop settings and notifications | Not implemented |
 | Android runtime and Ethereal session | Not implemented |
 | Linux–Android integration | Not implemented |
