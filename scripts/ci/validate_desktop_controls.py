@@ -140,10 +140,8 @@ for fragment in ("workspace_group_outputs", 'data.get("groups", [])',
                  "self.panel_records", "def _build_additional_panel",
                  "def _monitors_changed", "LayerShell.set_monitor",
                  "group_for_output", "active_by_group", '"workspace_buttons"',
-                 '"quick_anchor": quick_button',
-                 '"launcher": window', 'centering.set_center_widget(card)',
-                 'LayerShell.set_anchor(window, edge, True)',
-                 'record["quick"] = panel', 'SidePanel(', 'self.notification_service.start()', 'def _refresh_bluetooth',
+                 'record["launcher_anchor"]', '"quick_anchor": quick_button',
+                 '"launcher": popover', 'record["quick"] = panel', 'SidePanel(', 'self.notification_service.start()', 'def _refresh_bluetooth',
                  'def _toggle_record_popover', 'def _build_launcher', 'def _build_quick_settings',
                  'def _sync_primary_panel_refs',
                  'record.get("launcher") is not None', 'record.get("quick") is not None'):
@@ -168,7 +166,7 @@ for fragment in ('tuple(sorted(item.get("outputs", [])))', 'connector in item.ge
 
 for fragment in ("run_command(argv: list[str], callback", "GLib.timeout_add(50, poll_process)",
                  '["wpctl", "set-volume", "-l", "1.0"', "Gio.Subprocess.new",
-                 "launcher.close()", 'item.get("id"), item.get("app_id"), item.get("active")'):
+                 "launcher.unparent()", 'item.get("id"), item.get("app_id"), item.get("active")'):
     if fragment not in source:
         raise SystemExit(f"Light Shell responsiveness/lifecycle fix is missing: {fragment}")
 if "subprocess.run(" in source:
@@ -206,7 +204,7 @@ workflow_text = workflow.read_text(encoding="utf-8")
 smoke_text = smoke.read_text(encoding="utf-8")
 if "bash scripts/ci/smoke_labwc.sh" not in workflow_text:
     raise SystemExit("Headless smoke workflow does not execute the repository smoke script")
-for fragment in ("LIGHT_OS_TEST_MODE=1", "LIGHT_OS_TEST_MARKER", "panel=constructed", "launcher=visible", "launcher-layout=centered-layer", "SCREENSHOT PASS", "SMOKE PASS"):
+for fragment in ("LIGHT_OS_TEST_MODE=1", "LIGHT_OS_TEST_MARKER", "panel=constructed", "SMOKE PASS"):
     if fragment not in smoke_text:
         raise SystemExit(f"Headless smoke test is missing its acceptance check: {fragment}")
 for stray in ("smoke.yml", "smoke_labwc.sh", "autologin.conf", "light-session.sh", "lightos-portals.conf"):

@@ -84,7 +84,7 @@ python3 - "${OUT}/screenshot.png" <<'PY'
 import pathlib, struct, sys
 path = pathlib.Path(sys.argv[1])
 data = path.read_bytes()
-if len(data) < 24 or data[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n":
     raise SystemExit("SMOKE FAIL: screenshot is not a valid PNG")
 width, height = struct.unpack(">II", data[16:24])
 if width < 640 or height < 480:
